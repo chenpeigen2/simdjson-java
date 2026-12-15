@@ -16,9 +16,7 @@ class JsonParserTest {
     private static final String JSON = "{\"a\":1,\"b\":[true,\"x\"]}";
 
     @Test
-    void constructorAndParseString() {
-        JsonParser parser = new JsonParser();
-        assertNotNull(parser);
+    void parseString() {
         JsonObject root = JsonParser.parseString(JSON).getAsJsonObject();
         assertEquals(1, root.get("a").getAsInt());
     }

@@ -17,7 +17,10 @@ Requires JDK 22+ (tested on JDK 25) and a C++17 compiler (`clang++`).
 ```java
 import org.simdjson.ffm.*;
 
-JsonElement element = JsonParser.parseString(json);
+// Unified static entry point (DOM, Gson-style)
+JsonElement element = SimdJson.parseString(json);
+// or Gson-style parser class (identical, all static)
+JsonElement same = JsonParser.parseString(json);
 JsonObject root = element.getAsJsonObject();
 
 long id = root.get("id").getAsLong();
@@ -30,9 +33,17 @@ String compact = root.toString();          // minified JSON
 String pretty = root.toPrettyString(2);    // pretty JSON
 ```
 
-- `JsonParser`: `parseString`, `parseReader`, `parse(byte[])`,
-  `parse(byte[], offset, length)`, `parseFile(Path)`, `parseMany(...)`
-  (simdjson DOM stream).
+- All entry points are **static**:
+  - `SimdJson`: dual-mode facade — DOM (`parseString`, `parseStringStrictNumbers`,
+    `parseReader`, `parse(byte[])`, `parse(byte[], offset, length)`,
+    `parseFile`, `parseMany(...)`) and On-Demand (`parseOnDemand(String)`,
+    `parseOnDemand(byte[])`, `parseOnDemand(byte[], offset, length)`,
+    `parseOnDemandCopy(byte[])`), plus utilities below.
+  - `JsonParser` (static): `parseString`, `parseStringStrictNumbers`,
+    `parseReader`, `parse(byte[])`, `parse(byte[], offset, length)`,
+    `parseFile(Path)`, `parseMany(...)` (simdjson DOM stream).
+  - `OnDemandParser` (static): `parse(String)`, `parse(byte[])`,
+    `parse(byte[], offset, length)`, `parseCopy(byte[])`.
 - `JsonElement`: `isJsonObject/Array/Primitive/Null`, `getAsJsonObject/Array/Primitive`,
   `getAsString/Boolean/Number/Int/Long/Float/Double/Short/Byte/BigDecimal/BigInteger`,
   `atPointer(String)`, `atPath(String)`, `atPathWithWildcard(String)`,
@@ -52,7 +63,7 @@ String pretty = root.toPrettyString(2);    // pretty JSON
 ### On-Demand API (single-pass, lazy)
 
 ```java
-try (OnDemandDocument document = new OnDemandParser().parse(json)) {
+try (OnDemandDocument document = SimdJson.parseOnDemand(json)) {
     OnDemandObject object = document.root().getAsObject();
     long id = object.get("id").getAsLong();
     OnDemandArray tags = object.get("tags").getAsArray();
@@ -63,8 +74,8 @@ try (OnDemandDocument document = new OnDemandParser().parse(json)) {
 }
 ```
 
-- `OnDemandParser`: `parse(byte[])`, `parse(byte[], offset, length)`,
-  `parse(String)`, `parseCopy(byte[])`.
+- `OnDemandParser` (all static): `parse(byte[])`, `parse(byte[], offset, length)`,
+  `parse(String)`, `parseCopy(byte[])`. `SimdJson.parseOnDemand*` delegates here.
 - `OnDemandDocument`: `root()`, `documentValue()`, `close()`.
 - `OnDemandValue`: `type`, `isNull`, `getAsString/Long/UnsignedLong/Double/Boolean`,
   `getAsBigInteger`, `rawJson`, `rawJsonToken`, `getAsObject`, `getAsArray`,

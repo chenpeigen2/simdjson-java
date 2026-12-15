@@ -9,15 +9,14 @@ import java.util.Objects;
  *
  * <p>Example:
  * <pre>{@code
- * try (OnDemandDocument doc = new OnDemandParser().parse(json)) {
+ * try (OnDemandDocument doc = OnDemandParser.parse(json)) {
  *     long id = doc.root().getAsObject().get("id").getAsLong();
  * }
  * }</pre>
  */
 public final class OnDemandParser {
 
-    /** Creates a stateless On-Demand parser. */
-    public OnDemandParser() {
+    private OnDemandParser() {
     }
 
     /**
@@ -25,7 +24,7 @@ public final class OnDemandParser {
      *
      * @throws JsonSyntaxException if the JSON is invalid
      */
-    public OnDemandDocument parse(byte[] json) {
+    public static OnDemandDocument parse(byte[] json) {
         Objects.requireNonNull(json, "json");
         return parse(json, 0, json.length);
     }
@@ -38,7 +37,7 @@ public final class OnDemandParser {
      * @param length number of JSON bytes
      * @throws JsonSyntaxException if the JSON is invalid
      */
-    public OnDemandDocument parse(byte[] json, int offset, int length) {
+    public static OnDemandDocument parse(byte[] json, int offset, int length) {
         return OnDemandDocument.parse(json, offset, length, false, 0);
     }
 
@@ -47,7 +46,7 @@ public final class OnDemandParser {
      *
      * @throws JsonSyntaxException if the JSON is invalid
      */
-    public OnDemandDocument parse(String json) {
+    public static OnDemandDocument parse(String json) {
         Objects.requireNonNull(json, "json");
         return parse(json.getBytes(StandardCharsets.UTF_8));
     }
@@ -58,7 +57,7 @@ public final class OnDemandParser {
      *
      * @throws JsonSyntaxException if the JSON is invalid
      */
-    public OnDemandDocument parseCopy(byte[] json) {
+    public static OnDemandDocument parseCopy(byte[] json) {
         return OnDemandDocument.parse(json, 0, json.length, true, 0);
     }
 }

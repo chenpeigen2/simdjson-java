@@ -211,7 +211,7 @@ class SimdJsonTest {
 
     @Test
     void onDemandParsesObjectArrayAndFields() {
-        try (OnDemandDocument document = new OnDemandParser().parse(JSON.getBytes(StandardCharsets.UTF_8))) {
+        try (OnDemandDocument document = OnDemandParser.parse(JSON.getBytes(StandardCharsets.UTF_8))) {
             OnDemandValue root = document.root();
             assertEquals(JsonValueType.OBJECT, root.type());
             OnDemandObject object = root.getAsObject();
@@ -223,13 +223,13 @@ class SimdJsonTest {
             assertEquals(JsonValueType.NULL, object.get("missing").type());
         }
 
-        try (OnDemandDocument document = new OnDemandParser().parse("{\"tags\":[\"a\",\"b\",\"c\"]}")) {
+        try (OnDemandDocument document = OnDemandParser.parse("{\"tags\":[\"a\",\"b\",\"c\"]}")) {
             OnDemandArray tags = document.root().getAsObject().get("tags").getAsArray();
             assertEquals(3, tags.size());
             assertEquals("b", tags.get(1).getAsString());
         }
 
-        try (OnDemandDocument document = new OnDemandParser().parse("{\"tags\":[\"a\",\"b\",\"c\"]}")) {
+        try (OnDemandDocument document = OnDemandParser.parse("{\"tags\":[\"a\",\"b\",\"c\"]}")) {
             OnDemandArray tags = document.root().getAsObject().get("tags").getAsArray();
             List<String> seen = new ArrayList<>();
             for (OnDemandValue value : tags) {
@@ -241,7 +241,7 @@ class SimdJsonTest {
 
     @Test
     void onDemandIteratesFieldsAndSupportsRawJsonAndPointers() {
-        try (OnDemandDocument document = new OnDemandParser().parse(
+        try (OnDemandDocument document = OnDemandParser.parse(
                 "{\"a\":1,\"b\":{\"c\":[10,20]},\"d\":123456789012345678901234567890}")) {
             OnDemandObject object = document.root().getAsObject();
             List<String> keys = new ArrayList<>();
@@ -260,12 +260,12 @@ class SimdJsonTest {
             assertEquals(List.of("1", "{\"c\":[10,20]}", "123456789012345678901234567890"), values);
         }
 
-        try (OnDemandDocument document = new OnDemandParser().parse("{\"a\":{\"b\":42}}")) {
+        try (OnDemandDocument document = OnDemandParser.parse("{\"a\":{\"b\":42}}")) {
             OnDemandValue value = document.root().atPointer("/a/b");
             assertEquals(42L, value.getAsLong());
         }
 
-        try (OnDemandDocument document = new OnDemandParser().parse("\"scalar\"")) {
+        try (OnDemandDocument document = OnDemandParser.parse("\"scalar\"")) {
             OnDemandValue root = document.root();
             assertEquals(JsonValueType.STRING, root.type());
             assertEquals("\"scalar\"", root.rawJsonToken());
@@ -276,7 +276,7 @@ class SimdJsonTest {
 
     @Test
     void onDemandDocumentRejectsUseAfterClose() {
-        OnDemandDocument document = new OnDemandParser().parse("{\"a\":1}");
+        OnDemandDocument document = OnDemandParser.parse("{\"a\":1}");
         OnDemandValue root = document.root();
         document.close();
         assertThrows(IllegalStateException.class, root::type);

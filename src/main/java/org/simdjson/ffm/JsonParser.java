@@ -25,8 +25,7 @@ import org.simdjson.ffm.internal.NativeBridge;
  */
 public final class JsonParser {
 
-    /** Creates a parser. All parse methods are static, the instance is stateless. */
-    public JsonParser() {
+    private JsonParser() {
     }
 
     /**

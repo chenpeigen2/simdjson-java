@@ -53,13 +53,7 @@ loadScripts(document, 'script');</script>
 <div class="toc-header">目录&nbsp;<input type="text" class="filter-input" disabled placeholder="筛选内容（键入 .）" aria-label="筛选目录" autocomplete="off" spellcheck="false"><input type="reset" class="reset-filter" disabled tabindex="-1" value="重置"></div>
 <ol class="toc-list" tabindex="-1">
 <li><a href="#" tabindex="0">说明</a></li>
-<li><a href="#constructor-summary" tabindex="0">构造器概要</a></li>
 <li><a href="#method-summary" tabindex="0">方法概要</a></li>
-<li><a href="#constructor-detail" tabindex="0">构造器详细资料</a>
-<ol class="toc-list">
-<li><a href="#%3Cinit%3E()" tabindex="0">OnDemandParser()</a></li>
-</ol>
-</li>
 <li><a href="#method-detail" tabindex="0">方法详细资料</a>
 <ol class="toc-list">
 <li><a href="#parse(byte%5B%5D)" tabindex="0">parse(byte[])</a></li>
@@ -87,7 +81,7 @@ loadScripts(document, 'script');</script>
 are visited, in a single forward pass.
 
 <p>Example:
-<pre><code>try (OnDemandDocument doc = new OnDemandParser().parse(json)) {
+<pre><code>try (OnDemandDocument doc = OnDemandParser.parse(json)) {
     long id = doc.root().getAsObject().get("id").getAsLong();
 }
 </code></pre></div>
@@ -95,52 +89,37 @@ are visited, in a single forward pass.
 </section>
 <section class="summary">
 <ul class="summary-list">
-<!-- ======== CONSTRUCTOR SUMMARY ======== -->
-<li>
-<section class="constructor-summary" id="constructor-summary">
-<h2>构造器概要</h2>
-<div class="caption"><span>构造器</span></div>
-<div class="summary-table two-column-summary">
-<div class="table-header col-first">构造器</div>
-<div class="table-header col-last">说明</div>
-<div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E()" class="member-name-link">OnDemandParser</a>()</code></div>
-<div class="col-last even-row-color">
-<div class="block">Creates a stateless On-Demand parser.</div>
-</div>
-</div>
-</section>
-</li>
 <!-- ========== METHOD SUMMARY =========== -->
 <li>
 <section class="method-summary" id="method-summary">
 <h2>方法概要</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">所有方法</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">实例方法</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">具体方法</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">所有方法</button><button id="method-summary-table-tab1" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab1', 3)" class="table-tab">静态方法</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">具体方法</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">修饰符和类型</div>
 <div class="table-header col-second">方法</div>
 <div class="table-header col-last">说明</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parse(byte%5B%5D)" class="member-name-link">parse</a><wbr>(byte[]&nbsp;json)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#parse(byte%5B%5D)" class="member-name-link">parse</a><wbr>(byte[]&nbsp;json)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Parses a UTF-8 JSON document.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parse(byte%5B%5D,int,int)" class="member-name-link">parse</a><wbr>(byte[]&nbsp;json,
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#parse(byte%5B%5D,int,int)" class="member-name-link">parse</a><wbr>(byte[]&nbsp;json,
  int&nbsp;offset,
  int&nbsp;length)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Parses a contiguous slice of a UTF-8 JSON document.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parse(java.lang.String)" class="member-name-link">parse</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="java.lang中的类或接口" class="external-link">String</a>&nbsp;json)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#parse(java.lang.String)" class="member-name-link">parse</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="java.lang中的类或接口" class="external-link">String</a>&nbsp;json)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Parses a JSON string.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parseCopy(byte%5B%5D)" class="member-name-link">parseCopy</a><wbr>(byte[]&nbsp;json)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#parseCopy(byte%5B%5D)" class="member-name-link">parseCopy</a><wbr>(byte[]&nbsp;json)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Parses a JSON document by copying the input into native padded memory
 (frees the caller's buffer for reuse immediately).</div>
 </div>
@@ -156,23 +135,6 @@ are visited, in a single forward pass.
 </section>
 <section class="details">
 <ul class="details-list">
-<!-- ========= CONSTRUCTOR DETAIL ======== -->
-<li>
-<section class="constructor-details" id="constructor-detail">
-<h2>构造器详细资料</h2>
-<ul class="member-list">
-<li>
-<section class="detail" id="&lt;init&gt;()">
-<h3>OnDemandParser</h3>
-<div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="element-name">OnDemandParser</span>()</div>
-<div class="block">Creates a stateless On-Demand parser.</div>
-</div>
-</section>
-</li>
-</ul>
-</section>
-</li>
 <!-- ============ METHOD DETAIL ========== -->
 <li>
 <section class="method-details" id="method-detail">
@@ -182,7 +144,7 @@ are visited, in a single forward pass.
 <section class="detail" id="parse(byte[])">
 <h3>parse</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(byte[]&nbsp;json)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(byte[]&nbsp;json)</span></div>
 <div class="block">Parses a UTF-8 JSON document.</div>
 <dl class="notes">
 <dt>抛出:</dt>
@@ -195,7 +157,7 @@ are visited, in a single forward pass.
 <section class="detail" id="parse(byte[],int,int)">
 <h3>parse</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(byte[]&nbsp;json,
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(byte[]&nbsp;json,
  int&nbsp;offset,
  int&nbsp;length)</span></div>
 <div class="block">Parses a contiguous slice of a UTF-8 JSON document.</div>
@@ -214,7 +176,7 @@ are visited, in a single forward pass.
 <section class="detail" id="parse(java.lang.String)">
 <h3>parse</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="java.lang中的类或接口" class="external-link">String</a>&nbsp;json)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parse</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="java.lang中的类或接口" class="external-link">String</a>&nbsp;json)</span></div>
 <div class="block">Parses a JSON string.</div>
 <dl class="notes">
 <dt>抛出:</dt>
@@ -227,7 +189,7 @@ are visited, in a single forward pass.
 <section class="detail" id="parseCopy(byte[])">
 <h3>parseCopy</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parseCopy</span><wbr><span class="parameters">(byte[]&nbsp;json)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="OnDemandDocument.html" title="org.simdjson.ffm中的类">OnDemandDocument</a></span>&nbsp;<span class="element-name">parseCopy</span><wbr><span class="parameters">(byte[]&nbsp;json)</span></div>
 <div class="block">Parses a JSON document by copying the input into native padded memory
 (frees the caller's buffer for reuse immediately).</div>
 <dl class="notes">

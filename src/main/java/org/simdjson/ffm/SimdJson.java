@@ -1,5 +1,6 @@
 package org.simdjson.ffm;
 
+import java.io.Reader;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -16,6 +17,133 @@ public final class SimdJson {
 
     private SimdJson() {
     }
+
+    /* ------------------------------------------------------------ DOM --- */
+
+    /**
+     * Parses a complete JSON string into a Gson-style DOM tree
+     * ({@link JsonElement}). Static alias of {@link JsonParser#parseString(String)}.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static JsonElement parseString(String json) {
+        return JsonParser.parseString(json);
+    }
+
+    /**
+     * Parses a JSON string keeping integers larger than 64 bits as
+     * {@link JsonValueType#BIGINT} strings.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static JsonElement parseStringStrictNumbers(String json) {
+        return JsonParser.parseStringStrictNumbers(json);
+    }
+
+    /**
+     * Parses all characters from a {@link Reader} into a DOM tree.
+     *
+     * @throws JsonParseException if reading fails
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static JsonElement parseReader(Reader reader) {
+        return JsonParser.parseReader(reader);
+    }
+
+    /**
+     * Parses a complete UTF-8 JSON document into a DOM tree.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static JsonElement parse(byte[] json) {
+        return JsonParser.parse(json);
+    }
+
+    /**
+     * Parses a contiguous slice of a UTF-8 JSON document into a DOM tree.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static JsonElement parse(byte[] json, int offset, int length) {
+        return JsonParser.parse(json, offset, length);
+    }
+
+    /**
+     * Loads and parses a JSON file into a DOM tree.
+     *
+     * @throws JsonSyntaxException if the file cannot be read or is invalid JSON
+     */
+    public static JsonElement parseFile(Path path) {
+        return load(path);
+    }
+
+    /**
+     * Parses a stream of concatenated JSON documents into a list of DOM roots.
+     *
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
+    public static List<JsonElement> parseMany(byte[] json) {
+        return JsonParser.parseMany(json);
+    }
+
+    /**
+     * Parses a stream of JSON documents from the given slice.
+     *
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
+    public static List<JsonElement> parseMany(byte[] json, int offset, int length) {
+        return JsonParser.parseMany(json, offset, length);
+    }
+
+    /**
+     * Parses a stream of concatenated JSON documents given as a string.
+     *
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
+    public static List<JsonElement> parseMany(String json) {
+        return JsonParser.parseMany(json);
+    }
+
+    /* ------------------------------------------------------- On-Demand --- */
+
+    /**
+     * Parses a JSON string with the lazy single-pass On-Demand API.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static OnDemandDocument parseOnDemand(String json) {
+        return OnDemandParser.parse(json);
+    }
+
+    /**
+     * Parses a UTF-8 JSON document with the lazy single-pass On-Demand API.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static OnDemandDocument parseOnDemand(byte[] json) {
+        return OnDemandParser.parse(json);
+    }
+
+    /**
+     * Parses a contiguous slice of a UTF-8 JSON document with the On-Demand API.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static OnDemandDocument parseOnDemand(byte[] json, int offset, int length) {
+        return OnDemandParser.parse(json, offset, length);
+    }
+
+    /**
+     * Parses a JSON document with the On-Demand API after copying it into
+     * native padded memory.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
+    public static OnDemandDocument parseOnDemandCopy(byte[] json) {
+        return OnDemandParser.parseCopy(json);
+    }
+
+    /* -------------------------------------------------------- utilities --- */
 
     /**
      * Version of the bundled upstream simdjson library (e.g. {@code "5.4.1"}).

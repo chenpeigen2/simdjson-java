@@ -530,10 +530,6 @@ which in turn mirror <code>simdjson::error_code</code>.</div>
 <dd>
 <div class="block">Gson-style entry point for parsing JSON with the native simdjson baseline.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/JsonParser.html#%3Cinit%3E()" class="member-name-link">JsonParser()</a> - 类的构造器 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
-<dd>
-<div class="block">Creates a parser.</div>
-</dd>
 <dt><a href="org/simdjson/ffm/JsonPrimitive.html" class="type-name-link" title="org.simdjson.ffm中的类">JsonPrimitive</a> - <a href="org/simdjson/ffm/package-summary.html">org.simdjson.ffm</a>中的类</dt>
 <dd>
 <div class="block">JSON primitive: string, number or boolean, with Gson-compatible coercions.</div>
@@ -644,10 +640,6 @@ unclosed strings / invalid tokens).</div>
 <div class="block">Entry point for simdjson's On-Demand API: parses JSON lazily while values
 are visited, in a single forward pass.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/OnDemandParser.html#%3Cinit%3E()" class="member-name-link">OnDemandParser()</a> - 类的构造器 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
-<dd>
-<div class="block">Creates a stateless On-Demand parser.</div>
-</dd>
 <dt><a href="org/simdjson/ffm/OnDemandValue.html" class="type-name-link" title="org.simdjson.ffm中的类">OnDemandValue</a> - <a href="org/simdjson/ffm/package-summary.html">org.simdjson.ffm</a>中的类</dt>
 <dd>
 <div class="block">A simdjson On-Demand value.</div>
@@ -677,23 +669,31 @@ are visited, in a single forward pass.</div>
 <dd>
 <div class="block">Parses a complete UTF-8 JSON document.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(byte%5B%5D)" class="member-name-link">parse(byte[])</a> - 类中的方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
+<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(byte%5B%5D)" class="member-name-link">parse(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
 <dd>
 <div class="block">Parses a UTF-8 JSON document.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parse(byte%5B%5D)" class="member-name-link">parse(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a complete UTF-8 JSON document into a DOM tree.</div>
 </dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parse(byte%5B%5D,int,int)" class="member-name-link">parse(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a contiguous slice of a UTF-8 JSON document.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(byte%5B%5D,int,int)" class="member-name-link">parse(byte[], int, int)</a> - 类中的方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
+<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(byte%5B%5D,int,int)" class="member-name-link">parse(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
 <dd>
 <div class="block">Parses a contiguous slice of a UTF-8 JSON document.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(java.lang.String)" class="member-name-link">parse(String)</a> - 类中的方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parse(byte%5B%5D,int,int)" class="member-name-link">parse(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a contiguous slice of a UTF-8 JSON document into a DOM tree.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/OnDemandParser.html#parse(java.lang.String)" class="member-name-link">parse(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
 <dd>
 <div class="block">Parses a JSON string.</div>
 </dd>
-<dt><a href="org/simdjson/ffm/OnDemandParser.html#parseCopy(byte%5B%5D)" class="member-name-link">parseCopy(byte[])</a> - 类中的方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
+<dt><a href="org/simdjson/ffm/OnDemandParser.html#parseCopy(byte%5B%5D)" class="member-name-link">parseCopy(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/OnDemandParser.html" title="org.simdjson.ffm中的类">OnDemandParser</a></dt>
 <dd>
 <div class="block">Parses a JSON document by copying the input into native padded memory
 (frees the caller's buffer for reuse immediately).</div>
@@ -702,17 +702,50 @@ are visited, in a single forward pass.</div>
 <dd>
 <div class="block">Loads and parses a JSON file through simdjson's file loader.</div>
 </dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseFile(java.nio.file.Path)" class="member-name-link">parseFile(Path)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Loads and parses a JSON file into a DOM tree.</div>
+</dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parseMany(byte%5B%5D)" class="member-name-link">parseMany(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a stream of concatenated or whitespace-separated JSON documents.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseMany(byte%5B%5D)" class="member-name-link">parseMany(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a stream of concatenated JSON documents into a list of DOM roots.</div>
 </dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parseMany(byte%5B%5D,int,int)" class="member-name-link">parseMany(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a stream of JSON documents from the given slice of <code>json</code>.</div>
 </dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseMany(byte%5B%5D,int,int)" class="member-name-link">parseMany(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a stream of JSON documents from the given slice.</div>
+</dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parseMany(java.lang.String)" class="member-name-link">parseMany(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a stream of concatenated JSON documents given as a string.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseMany(java.lang.String)" class="member-name-link">parseMany(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a stream of concatenated JSON documents given as a string.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseOnDemand(byte%5B%5D)" class="member-name-link">parseOnDemand(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a UTF-8 JSON document with the lazy single-pass On-Demand API.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseOnDemand(byte%5B%5D,int,int)" class="member-name-link">parseOnDemand(byte[], int, int)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a contiguous slice of a UTF-8 JSON document with the On-Demand API.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseOnDemand(java.lang.String)" class="member-name-link">parseOnDemand(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a JSON string with the lazy single-pass On-Demand API.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseOnDemandCopy(byte%5B%5D)" class="member-name-link">parseOnDemandCopy(byte[])</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a JSON document with the On-Demand API after copying it into
+native padded memory.</div>
 </dd>
 <dt><a href="org/simdjson/ffm/JsonError.html#PARSER_IN_USE" class="member-name-link">PARSER_IN_USE</a> - 枚举类 中的枚举常量 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonError.html" title="org.simdjson.ffm 中的枚举类">JsonError</a></dt>
 <dd>
@@ -722,14 +755,28 @@ are visited, in a single forward pass.</div>
 <dd>
 <div class="block">Reads and parses all characters from a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Reader.html" title="java.io中的类或接口" class="external-link"><code>Reader</code></a> as JSON.</div>
 </dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseReader(java.io.Reader)" class="member-name-link">parseReader(Reader)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses all characters from a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Reader.html" title="java.io中的类或接口" class="external-link"><code>Reader</code></a> into a DOM tree.</div>
+</dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parseString(java.lang.String)" class="member-name-link">parseString(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a complete JSON string.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseString(java.lang.String)" class="member-name-link">parseString(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a complete JSON string into a Gson-style DOM tree
+(<a href="org/simdjson/ffm/JsonElement.html" title="org.simdjson.ffm中的类"><code>JsonElement</code></a>).</div>
 </dd>
 <dt><a href="org/simdjson/ffm/JsonParser.html#parseStringStrictNumbers(java.lang.String)" class="member-name-link">parseStringStrictNumbers(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/JsonParser.html" title="org.simdjson.ffm中的类">JsonParser</a></dt>
 <dd>
 <div class="block">Parses a JSON string keeping integers larger than 64 bits as
 <a href="org/simdjson/ffm/JsonValueType.html#BIGINT"><code>JsonValueType.BIGINT</code></a> digit strings instead of failing.</div>
+</dd>
+<dt><a href="org/simdjson/ffm/SimdJson.html#parseStringStrictNumbers(java.lang.String)" class="member-name-link">parseStringStrictNumbers(String)</a> - 类中的静态方法 org.simdjson.ffm.<a href="org/simdjson/ffm/SimdJson.html" title="org.simdjson.ffm中的类">SimdJson</a></dt>
+<dd>
+<div class="block">Parses a JSON string keeping integers larger than 64 bits as
+<a href="org/simdjson/ffm/JsonValueType.html#BIGINT"><code>JsonValueType.BIGINT</code></a> strings.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:R">R</h2>
