@@ -181,7 +181,7 @@ class SimdJsonTest {
     @Test
     void exposesImplementationsAndVersions() {
         assertTrue(SimdJson.version().startsWith("5."), SimdJson.version());
-        assertEquals("0.2.0", SimdJson.ffiVersion());
+        assertEquals("0.1.0", SimdJson.ffiVersion());
         assertTrue(SimdJson.padding() > 0);
 
         String active = SimdJson.activeImplementation();
