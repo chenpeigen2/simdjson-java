@@ -4,3 +4,4 @@ build/
 .tools/
 vendor/
 *.class
+.DS_Store
