@@ -1,4 +1,6 @@
 build/
+.gradle/
+.kotlin/
 .tools/
 vendor/
 *.class

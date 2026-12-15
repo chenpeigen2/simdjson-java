@@ -1,5 +1,7 @@
 package org.simdjson.ffm;
 
+import org.simdjson.ffm.internal.NativeBridge;
+
 /**
  * Entry point for parsing JSON with the upstream C++ simdjson library via the
  * Java Foreign Function &amp; Memory API.
@@ -21,6 +23,6 @@ public final class SimdJson {
 
     /** Version of the bundled upstream simdjson library. */
     public static String version() {
-        return Native.version();
+        return NativeBridge.version();
     }
 }

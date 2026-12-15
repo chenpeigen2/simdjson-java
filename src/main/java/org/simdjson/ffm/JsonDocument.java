@@ -1,5 +1,7 @@
 package org.simdjson.ffm;
 
+import org.simdjson.ffm.internal.NativeBridge;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
@@ -17,14 +19,14 @@ public final class JsonDocument implements AutoCloseable {
     private JsonDocument(Arena arena, MemorySegment pointer) {
         this.arena = arena;
         this.pointer = pointer;
-        this.root = new JsonValue(this, Native.root(arena, pointer));
+        this.root = new JsonValue(this, NativeBridge.root(arena, pointer));
     }
 
     static JsonDocument parse(byte[] json, int offset, int length) {
         Arena arena = Arena.ofConfined();
         boolean success = false;
         try {
-            MemorySegment pointer = Native.parse(arena, json, offset, length);
+            MemorySegment pointer = NativeBridge.parse(arena, json, offset, length);
             JsonDocument document = new JsonDocument(arena, pointer);
             success = true;
             return document;
@@ -57,7 +59,7 @@ public final class JsonDocument implements AutoCloseable {
             return;
         }
         closed = true;
-        Native.free(pointer);
+        NativeBridge.free(pointer);
         pointer = null;
         arena.close();
     }

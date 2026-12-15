@@ -5,28 +5,34 @@ Java Foreign Function &amp; Memory (FFM) binding to the upstream C++
 baseline. No JNI, no code generation: Java calls a small `extern "C"` wrapper
 around simdjson's DOM API directly through `java.lang.foreign`.
 
+- **Public API: Java** (`src/main/java/org/simdjson/ffm/`)
+- **Internal implementation: Kotlin** (`src/main/kotlin/org/simdjson/ffm/internal/NativeBridge.kt`)
+- **Native layer: C++17** (`native/simdjson_ffi.h`, `native/simdjson_ffi.cpp`)
+
 Requires JDK 22+ (tested on JDK 25) and a C++17 compiler (`clang++`).
 
 ## Layout
 
 - `native/simdjson_ffi.h` — stable C ABI (values, types, error codes)
 - `native/simdjson_ffi.cpp` — wrapper over `simdjson::dom` (amalgamated singleheader)
-- `vendor/simdjson/` — pinned upstream checkout (not committed; fetched by script)
-- `src/main/java/org/simdjson/ffm/` — FFM binding
-- `src/test/java/` — JUnit 5 tests
+- `vendor/simdjson/` — pinned upstream checkout (fetched on demand, not committed)
+- `src/main/java/org/simdjson/ffm/` — public Java API
+- `src/main/kotlin/org/simdjson/ffm/internal/` — FFM downcalls in Kotlin
+- `src/test/java/` — JUnit 5 tests against the public Java API
 - `src/bench/java/` — throughput baseline
 
 ## Build & test
 
 ```bash
-make fetch   # clone pinned upstream simdjson + download JUnit console jar
-make test    # build native lib, compile, run tests
+./gradlew test     # fetches upstream simdjson if needed, builds native lib, runs tests
+./gradlew bench    # ./gradlew bench -Pfile=... -Pn=2000
 ```
 
-The native library is written to `build/native/libsimdjson_ffi.{dylib,so}`.
-Override its location with `-Dsimdjson.ffm.library=/path/to/lib` or the
-`SIMDJSON_FFM_LIBRARY` environment variable. On JDK 24+ pass
-`--enable-native-access=ALL-UNNAMED` (or the module name) at runtime.
+Gradle wrapper and Maven repositories are pointed at Tencent mirrors
+(`mirrors.cloud.tencent.com`). The native library is written to
+`build/native/libsimdjson_ffi.{dylib,so}`; override at runtime with
+`-Dsimdjson.ffm.library=/path/to/lib` or `SIMDJSON_FFM_LIBRARY`. On JDK 24+ pass
+`--enable-native-access=ALL-UNNAMED` (or the module name).
 
 ## Usage
 
@@ -50,17 +56,14 @@ their document is open, and a document is confined to the thread that created
 it. Error conditions (invalid JSON, wrong type, missing field, out-of-bounds
 index) raise `SimdJsonException` carrying an `Error` code.
 
-## Baseline benchmark
-
-```bash
-make bench FILE=vendor/simdjson/jsonexamples/twitter.json
-```
-
 ## Design notes
 
-- Input is copied once into an arena buffer with `sj_padding()` zeroed bytes of
-  padding, then parsed in place with `padded_string_view` (no second copy).
-- Values are opaque native handles owned by the document; no per-value
-  `free` and no JNI reference bookkeeping.
+- Input is copied once into an arena buffer with `simdjson::SIMDJSON_PADDING`
+  zeroed bytes, then parsed in place with `padded_string_view` (no second copy).
+- Values are opaque native handles owned by the document; no per-value `free`
+  and no JNI reference bookkeeping.
 - Error codes are normalized to a small stable enum in `simdjson_ffi.h` so
   Java does not depend on upstream enum ordering.
+- The Kotlin internal bridge emits typed `MethodHandle.invokeExact` calls (no
+  boxing via `invokeWithArguments`), keeping the FFM call sites on the fast
+  path.

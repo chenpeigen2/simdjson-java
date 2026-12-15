@@ -1,5 +1,7 @@
 package org.simdjson.ffm;
 
+import org.simdjson.ffm.internal.NativeBridge;
+
 import java.lang.foreign.MemorySegment;
 
 /** A JSON value owned by a {@link JsonDocument}. */
@@ -28,7 +30,7 @@ public final class JsonValue {
 
     public Type type() {
         document.ensureOpen();
-        return Type.fromCode(Native.type(document.arena(), pointer));
+        return Type.fromCode(NativeBridge.type(document.arena(), pointer));
     }
 
     public boolean isNull() {
@@ -38,19 +40,19 @@ public final class JsonValue {
     /** Field of a JSON object. Throws {@link SimdJsonException} if not an object or absent. */
     public JsonValue get(String key) {
         document.ensureOpen();
-        return new JsonValue(document, Native.get(document.arena(), pointer, key));
+        return new JsonValue(document, NativeBridge.get(document.arena(), pointer, key));
     }
 
     /** Element of a JSON array. Throws {@link SimdJsonException} if out of bounds or not an array. */
     public JsonValue get(int index) {
         document.ensureOpen();
-        return new JsonValue(document, Native.at(document.arena(), pointer, index));
+        return new JsonValue(document, NativeBridge.at(document.arena(), pointer, index));
     }
 
     /** Number of elements in an array or fields in an object. */
     public int size() {
         document.ensureOpen();
-        long size = Native.size(document.arena(), pointer);
+        long size = NativeBridge.size(document.arena(), pointer);
         if (size > Integer.MAX_VALUE) {
             throw new IllegalStateException("JSON size exceeds int range: " + size);
         }
@@ -59,21 +61,21 @@ public final class JsonValue {
 
     public String asString() {
         document.ensureOpen();
-        return Native.string(document.arena(), pointer);
+        return NativeBridge.string(document.arena(), pointer);
     }
 
     public long asLong() {
         document.ensureOpen();
-        return Native.int64(document.arena(), pointer);
+        return NativeBridge.int64(document.arena(), pointer);
     }
 
     public double asDouble() {
         document.ensureOpen();
-        return Native.doubleValue(document.arena(), pointer);
+        return NativeBridge.doubleValue(document.arena(), pointer);
     }
 
     public boolean asBoolean() {
         document.ensureOpen();
-        return Native.bool(document.arena(), pointer);
+        return NativeBridge.bool(document.arena(), pointer);
     }
 }

@@ -1,5 +1,7 @@
 package org.simdjson.ffm;
 
+import org.simdjson.ffm.internal.NativeBridge;
+
 /** Error raised by the native simdjson binding. */
 public final class SimdJsonException extends RuntimeException {
 
@@ -35,8 +37,8 @@ public final class SimdJsonException extends RuntimeException {
     private final Error error;
     private final int code;
 
-    SimdJsonException(int code) {
-        super(Native.errorMessage(code));
+    public SimdJsonException(int code) {
+        super(NativeBridge.errorMessage(code));
         this.error = Error.fromCode(code);
         this.code = code;
     }
