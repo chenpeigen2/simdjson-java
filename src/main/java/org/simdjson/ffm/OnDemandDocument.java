@@ -6,8 +6,10 @@ import java.lang.ref.Cleaner;
 import org.simdjson.ffm.internal.NativeBridge;
 
 /**
- * Owns a native ondemand parser/document. On-Demand values are single-pass and
- * only valid while this document is open.
+ * Owns a native On-Demand parser/document and its input buffer. All values
+ * derived from this document are single-pass and only valid while the
+ * document is open. Call {@link #close()} (or use try-with-resources) when
+ * done; an unclosed document is eventually freed by a {@link Cleaner}.
  */
 public final class OnDemandDocument implements AutoCloseable {
 
@@ -39,24 +41,26 @@ public final class OnDemandDocument implements AutoCloseable {
 
     static OnDemandDocument parse(byte[] json, int offset, int length, boolean copy, int flags) {
         Arena arena = Arena.ofAuto();
-        try {
-            MemorySegment pointer = copy
-                    ? NativeBridge.ondemandParseCopy(arena, json, offset, length, flags)
-                    : NativeBridge.ondemandParse(arena, json, offset, length, flags);
-            return new OnDemandDocument(arena, pointer);
-        } catch (RuntimeException e) {
-            throw e;
-        }
+        MemorySegment pointer = copy
+                ? NativeBridge.ondemandParseCopy(arena, json, offset, length, flags)
+                : NativeBridge.ondemandParse(arena, json, offset, length, flags);
+        return new OnDemandDocument(arena, pointer);
     }
 
-    /** Root value of the document. Works for scalar, array and object roots. */
+    /**
+     * Returns the root value of the document. Works for scalar, array and
+     * object roots.
+     */
     public OnDemandValue root() {
         ensureOpen();
         MemorySegment value = NativeBridge.ondemandRoot(arena, pointer);
         return new OnDemandValue(this, value);
     }
 
-    /** Root value via document::get_value() (object/array roots only). */
+    /**
+     * Returns the root value via {@code document::get_value()} (object/array
+     * roots only; scalars produce {@link JsonError#SCALAR_DOCUMENT_AS_VALUE}).
+     */
     public OnDemandValue documentValue() {
         ensureOpen();
         MemorySegment value = NativeBridge.ondemandDocValue(arena, pointer);
@@ -73,6 +77,10 @@ public final class OnDemandDocument implements AutoCloseable {
         }
     }
 
+    /**
+     * Frees the native document. Idempotent; subsequent value access throws
+     * {@link IllegalStateException}.
+     */
     @Override
     public void close() {
         if (!closed) {

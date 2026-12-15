@@ -8,14 +8,20 @@ import java.util.Map;
 import java.util.Set;
 import org.simdjson.ffm.internal.NativeBridge;
 
-/** JSON object (Gson-style read API). */
+/**
+ * JSON object (Gson-style read API). Members are exposed in document order.
+ */
 public final class JsonObject extends JsonElement {
 
     JsonObject(NativeDocument document, MemorySegment handle, JsonValueType type) {
         super(document, handle, type);
     }
 
-    /** Returns the member with the given name, or {@code null} if absent. */
+    /**
+     * Returns the member with the given name, or {@code null} if absent.
+     *
+     * @param memberName field name
+     */
     public JsonElement get(String memberName) {
         document.ensureOpen();
         try {
@@ -28,20 +34,31 @@ public final class JsonObject extends JsonElement {
         }
     }
 
+    /**
+     * Returns {@code true} if a member with the given name exists.
+     */
     public boolean has(String memberName) {
         return get(memberName) != null;
     }
 
+    /**
+     * Number of members in this object.
+     */
     public int size() {
         document.ensureOpen();
         return Math.toIntExact(NativeBridge.valSize(document.arena(), handle));
     }
 
+    /**
+     * Returns {@code true} if this object has no members.
+     */
     public boolean isEmpty() {
         return size() == 0;
     }
 
-    /** Member names in document order. */
+    /**
+     * Member names in document order (unmodifiable).
+     */
     public Set<String> keySet() {
         document.ensureOpen();
         int size = size();
@@ -52,12 +69,16 @@ public final class JsonObject extends JsonElement {
         return Collections.unmodifiableSet(keys);
     }
 
-    /** Members in document order. */
+    /**
+     * Members in document order as an unmodifiable entry set.
+     */
     public Set<Map.Entry<String, JsonElement>> entrySet() {
         return Collections.unmodifiableSet(asMap().entrySet());
     }
 
-    /** All members in document order as an unmodifiable map. */
+    /**
+     * All members in document order as an unmodifiable map.
+     */
     public Map<String, JsonElement> asMap() {
         document.ensureOpen();
         int size = size();

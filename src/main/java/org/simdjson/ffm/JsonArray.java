@@ -7,13 +7,21 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import org.simdjson.ffm.internal.NativeBridge;
 
-/** JSON array (Gson-style read API). */
+/**
+ * JSON array (Gson-style read API) supporting indexed access and iteration.
+ */
 public final class JsonArray extends JsonElement implements Iterable<JsonElement> {
 
     JsonArray(NativeDocument document, MemorySegment handle, JsonValueType type) {
         super(document, handle, type);
     }
 
+    /**
+     * Returns the element at the given index.
+     *
+     * @param index zero-based index
+     * @throws IndexOutOfBoundsException if {@code index} is negative or out of range
+     */
     public JsonElement get(int index) {
         document.ensureOpen();
         if (index < 0) {
@@ -29,15 +37,24 @@ public final class JsonArray extends JsonElement implements Iterable<JsonElement
         }
     }
 
+    /**
+     * Number of elements in this array.
+     */
     public int size() {
         document.ensureOpen();
         return Math.toIntExact(NativeBridge.valSize(document.arena(), handle));
     }
 
+    /**
+     * Returns {@code true} if this array has no elements.
+     */
     public boolean isEmpty() {
         return size() == 0;
     }
 
+    /**
+     * Iterates elements in array order.
+     */
     @Override
     public Iterator<JsonElement> iterator() {
         int size = size();
@@ -59,7 +76,9 @@ public final class JsonArray extends JsonElement implements Iterable<JsonElement
         };
     }
 
-    /** All elements as an unmodifiable list. */
+    /**
+     * All elements as an unmodifiable list.
+     */
     public List<JsonElement> asList() {
         int size = size();
         List<JsonElement> list = new ArrayList<>(size);

@@ -1,3 +1,4 @@
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -12,6 +13,16 @@ version = "0.1.0-SNAPSHOT"
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+    withJavadocJar()
+    withSourcesJar()
+}
+
+tasks.javadoc {
+    classpath = sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addBooleanOption("Xdoclint:none", true)
+    }
 }
 
 kotlin {

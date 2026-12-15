@@ -5,27 +5,46 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import org.simdjson.ffm.internal.NativeBridge;
 
-/** JSON primitive: string, number or boolean. */
+/**
+ * JSON primitive: string, number or boolean, with Gson-compatible coercions.
+ *
+ * <p>Numbers keep simdjson's distinction between signed 64-bit, unsigned
+ * 64-bit, double and big integers; strings can be parsed on demand by the
+ * numeric coercions.
+ */
 public final class JsonPrimitive extends JsonElement {
 
     JsonPrimitive(NativeDocument document, MemorySegment handle, JsonValueType type) {
         super(document, handle, type);
     }
 
+    /**
+     * Returns {@code true} if this is a JSON string.
+     */
     public boolean isString() {
         return type() == JsonValueType.STRING;
     }
 
+    /**
+     * Returns {@code true} if this is a JSON boolean.
+     */
     public boolean isBoolean() {
         return type() == JsonValueType.BOOLEAN;
     }
 
+    /**
+     * Returns {@code true} if this is a JSON number (any numeric type).
+     */
     public boolean isNumber() {
         JsonValueType type = type();
         return type == JsonValueType.INT64 || type == JsonValueType.UINT64
                 || type == JsonValueType.DOUBLE || type == JsonValueType.BIGINT;
     }
 
+    /**
+     * Returns the string form: the string itself, {@code "true"}/{@code "false"},
+     * or the decimal representation of the number.
+     */
     @Override
     public String getAsString() {
         document.ensureOpen();
@@ -40,6 +59,10 @@ public final class JsonPrimitive extends JsonElement {
         };
     }
 
+    /**
+     * Returns the boolean value; booleans are returned directly and other
+     * primitives are parsed via {@link Boolean#parseBoolean(String)}.
+     */
     @Override
     public boolean getAsBoolean() {
         if (isBoolean()) {
@@ -48,6 +71,13 @@ public final class JsonPrimitive extends JsonElement {
         return Boolean.parseBoolean(getAsString());
     }
 
+    /**
+     * Returns the numeric value with a Java number matching the simdjson type
+     * ({@link Long}, {@link BigInteger} for unsigned/big integers, or
+     * {@link Double}).
+     *
+     * @throws NumberFormatException if this primitive is not a number
+     */
     @Override
     public Number getAsNumber() {
         document.ensureOpen();
@@ -60,6 +90,11 @@ public final class JsonPrimitive extends JsonElement {
         };
     }
 
+    /**
+     * Returns the value as an {@code int}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public int getAsInt() {
         if (isNumber()) {
@@ -68,6 +103,11 @@ public final class JsonPrimitive extends JsonElement {
         return Integer.parseInt(getAsString());
     }
 
+    /**
+     * Returns the value as a {@code long}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public long getAsLong() {
         if (isNumber()) {
@@ -76,6 +116,11 @@ public final class JsonPrimitive extends JsonElement {
         return Long.parseLong(getAsString());
     }
 
+    /**
+     * Returns the value as a {@code float}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public float getAsFloat() {
         if (isNumber()) {
@@ -84,6 +129,11 @@ public final class JsonPrimitive extends JsonElement {
         return Float.parseFloat(getAsString());
     }
 
+    /**
+     * Returns the value as a {@code double}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public double getAsDouble() {
         if (isNumber()) {
@@ -92,6 +142,11 @@ public final class JsonPrimitive extends JsonElement {
         return Double.parseDouble(getAsString());
     }
 
+    /**
+     * Returns the value as a {@code byte}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public byte getAsByte() {
         if (isNumber()) {
@@ -100,6 +155,11 @@ public final class JsonPrimitive extends JsonElement {
         return Byte.parseByte(getAsString());
     }
 
+    /**
+     * Returns the value as a {@code short}.
+     *
+     * @throws NumberFormatException if the value is not a number or numeric string
+     */
     @Override
     public short getAsShort() {
         if (isNumber()) {
@@ -108,14 +168,21 @@ public final class JsonPrimitive extends JsonElement {
         return Short.parseShort(getAsString());
     }
 
+    /**
+     * Returns the value as a {@link BigDecimal}.
+     *
+     * @throws NumberFormatException if the value is not numeric
+     */
     @Override
     public BigDecimal getAsBigDecimal() {
-        if (isNumber()) {
-            return new BigDecimal(getAsString());
-        }
         return new BigDecimal(getAsString());
     }
 
+    /**
+     * Returns the value as a {@link BigInteger}.
+     *
+     * @throws NumberFormatException if the value is not an integer
+     */
     @Override
     public BigInteger getAsBigInteger() {
         if (isNumber()) {

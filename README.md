@@ -92,11 +92,17 @@ codes and functions for:
 ## Build & test
 
 ```bash
-./gradlew test                 # builds native lib, runs JUnit 5 tests
+./gradlew test                 # builds native lib, runs JUnit 5 tests (60 tests)
+./gradlew javadoc              # generates HTML API docs in build/docs/javadoc
+./gradlew javadocJar           # packages the API docs as a jar
 ./gradlew bench                # ./gradlew bench -Pfile=... -Pn=2000
 ./scripts/update-native.sh     # bump to the latest simdjson tag, rebuild, test
 ./scripts/update-native.sh v5.4.1   # or pin a specific tag / branch / commit
 ```
+
+Every public class and method is documented with Javadoc (class overview,
+`@param`, `@return`, `@throws`), and `./gradlew javadoc` writes the HTML usage
+reference to `build/docs/javadoc/index.html`.
 
 Gradle wrapper and Maven repositories point at Tencent mirrors
 (`mirrors.cloud.tencent.com`). The native library is written to

@@ -6,9 +6,12 @@ import java.util.NoSuchElementException;
 import org.simdjson.ffm.internal.NativeBridge;
 
 /**
- * A simdjson On-Demand object. Field lookups advance the underlying iterator:
- * look fields up in document order with {@link #get(String)}, or use
- * {@link #getUnordered(String)} when order is not guaranteed.
+ * A simdjson On-Demand object. Lookups and iteration advance the underlying
+ * single-pass cursor.
+ *
+ * <p>{@link #get(String)} performs an order-sensitive lookup (fields must be
+ * requested in document order); use {@link #getUnordered(String)} when that is
+ * not guaranteed. Do not mix lookups with iteration on the same object.
  */
 public final class OnDemandObject implements Iterable<OnDemandField> {
 
@@ -20,7 +23,9 @@ public final class OnDemandObject implements Iterable<OnDemandField> {
         this.handle = handle;
     }
 
-    /** Ordered field lookup (document order). Returns null when absent. */
+    /**
+     * Ordered field lookup (document order). Returns {@code null} when absent.
+     */
     public OnDemandValue get(String name) {
         document.ensureOpen();
         try {
@@ -34,7 +39,12 @@ public final class OnDemandObject implements Iterable<OnDemandField> {
         }
     }
 
-    /** Order-insensitive field lookup. Returns null when absent. */
+    /**
+     * Order-insensitive field lookup. Returns {@code null} when absent.
+     *
+     * <p>Less efficient than {@link #get(String)} but tolerates arbitrary field
+     * order. The underlying cursor advances past skipped fields.
+     */
     public OnDemandValue getUnordered(String name) {
         document.ensureOpen();
         try {
@@ -48,13 +58,18 @@ public final class OnDemandObject implements Iterable<OnDemandField> {
         }
     }
 
-    /** Number of fields (call before iterating). */
+    /**
+     * Number of fields in this object (call before iterating).
+     */
     public int size() {
         document.ensureOpen();
         return Math.toIntExact(NativeBridge.oobjSize(document.arena(), handle));
     }
 
-    /** Iterate fields in document order (single pass). */
+    /**
+     * Iterates fields in document order (single pass). Each field value must be
+     * consumed before requesting the next element.
+     */
     @Override
     public Iterator<OnDemandField> iterator() {
         document.ensureOpen();

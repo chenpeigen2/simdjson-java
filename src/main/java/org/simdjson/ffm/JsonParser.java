@@ -12,29 +12,54 @@ import org.simdjson.ffm.internal.NativeBridge;
 /**
  * Gson-style entry point for parsing JSON with the native simdjson baseline.
  *
- * <p>Elements returned by this class own a native document (freed by a
- * {@link java.lang.ref.Cleaner} once unreachable). For explicit lifetime
- * control use {@link SimdJson#load(java.nio.file.Path)} or the auto-closeable
- * {@link OnDemandDocument}.
+ * <p>Elements returned by this class keep their owning native document alive
+ * and release it through a {@link java.lang.ref.Cleaner} once unreachable.
+ * Use {@link OnDemandParser} for single-pass lazy parsing and
+ * {@link SimdJson#load(java.nio.file.Path)} for file input.
+ *
+ * <p>Example:
+ * <pre>{@code
+ * JsonObject root = JsonParser.parseString("{\"a\":[1,2]}").getAsJsonObject();
+ * int second = root.get("a").getAsJsonArray().get(1).getAsInt();
+ * }</pre>
  */
 public final class JsonParser {
 
+    /** Creates a parser. All parse methods are static, the instance is stateless. */
     public JsonParser() {
     }
 
-    /** Parse a complete JSON string. */
+    /**
+     * Parses a complete JSON string.
+     *
+     * @param json UTF-8 JSON text
+     * @return the root element
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
     public static JsonElement parseString(String json) {
         Objects.requireNonNull(json, "json");
         return parse(json.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Parse a complete JSON string with big integers kept as strings. */
+    /**
+     * Parses a JSON string keeping integers larger than 64 bits as
+     * {@link JsonValueType#BIGINT} digit strings instead of failing.
+     *
+     * @param json UTF-8 JSON text
+     * @return the root element
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
     public static JsonElement parseStringStrictNumbers(String json) {
         Objects.requireNonNull(json, "json");
         return parse(json.getBytes(StandardCharsets.UTF_8), 0, json.length(), 1);
     }
 
-    /** Parse JSON from a Reader (UTF-8 encoded characters). */
+    /**
+     * Reads and parses all characters from a {@link Reader} as JSON.
+     *
+     * @throws JsonParseException if reading fails
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
     public static JsonElement parseReader(Reader reader) {
         Objects.requireNonNull(reader, "reader");
         StringBuilder builder = new StringBuilder();
@@ -50,13 +75,24 @@ public final class JsonParser {
         return parseString(builder.toString());
     }
 
-    /** Parse a complete UTF-8 JSON document. */
+    /**
+     * Parses a complete UTF-8 JSON document.
+     *
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
     public static JsonElement parse(byte[] json) {
         Objects.requireNonNull(json, "json");
         return parse(json, 0, json.length);
     }
 
-    /** Parse a contiguous slice of a UTF-8 JSON document. */
+    /**
+     * Parses a contiguous slice of a UTF-8 JSON document.
+     *
+     * @param json backing bytes
+     * @param offset start offset of the JSON text
+     * @param length number of JSON bytes
+     * @throws JsonSyntaxException if the JSON is invalid
+     */
     public static JsonElement parse(byte[] json, int offset, int length) {
         return parse(json, offset, length, 0);
     }
@@ -72,18 +108,32 @@ public final class JsonParser {
         }
     }
 
-    /** Parse a JSON file (path is passed to simdjson's loader). */
+    /**
+     * Loads and parses a JSON file through simdjson's file loader.
+     *
+     * @throws JsonSyntaxException if the file cannot be read or contains invalid JSON
+     */
     public static JsonElement parseFile(java.nio.file.Path path) {
         return SimdJson.load(path);
     }
 
-    /** Parse a stream of concatenated / whitespace-separated JSON documents. */
+    /**
+     * Parses a stream of concatenated or whitespace-separated JSON documents.
+     *
+     * @return one root element per document, in stream order
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
     public static List<JsonElement> parseMany(byte[] json) {
         Objects.requireNonNull(json, "json");
         return parseMany(json, 0, json.length);
     }
 
-    /** Parse a stream of JSON documents from the given slice. */
+    /**
+     * Parses a stream of JSON documents from the given slice of {@code json}.
+     *
+     * @return one root element per document, in stream order
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
     public static List<JsonElement> parseMany(byte[] json, int offset, int length) {
         NativeDocument stream = NativeDocument.parseMany(json, offset, length, 0);
         try {
@@ -102,7 +152,12 @@ public final class JsonParser {
         }
     }
 
-    /** Parse a stream of concatenated JSON documents given as a string. */
+    /**
+     * Parses a stream of concatenated JSON documents given as a string.
+     *
+     * @return one root element per document, in stream order
+     * @throws JsonSyntaxException on parse errors or a truncated trailing document
+     */
     public static List<JsonElement> parseMany(String json) {
         return parseMany(json.getBytes(StandardCharsets.UTF_8));
     }

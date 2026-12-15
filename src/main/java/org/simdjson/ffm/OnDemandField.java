@@ -11,10 +11,16 @@ public final class OnDemandField {
         this.value = value;
     }
 
+    /**
+     * Field name, unescaped.
+     */
     public String getKey() {
         return key;
     }
 
+    /**
+     * Field value (single-pass; consume before advancing the iterator).
+     */
     public OnDemandValue getValue() {
         return value;
     }

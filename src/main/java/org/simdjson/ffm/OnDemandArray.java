@@ -5,7 +5,10 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import org.simdjson.ffm.internal.NativeBridge;
 
-/** A simdjson On-Demand array (single-pass). */
+/**
+ * A simdjson On-Demand array (single-pass). Do not mix {@link #get(int)} with
+ * iteration on the same array.
+ */
 public final class OnDemandArray implements Iterable<OnDemandValue> {
 
     private final OnDemandDocument document;
@@ -16,19 +19,26 @@ public final class OnDemandArray implements Iterable<OnDemandValue> {
         this.handle = handle;
     }
 
-    /** Number of elements (call before iterating). */
+    /**
+     * Number of elements (call before iterating).
+     */
     public int size() {
         document.ensureOpen();
         return Math.toIntExact(NativeBridge.oarrSize(document.arena(), handle));
     }
 
-    /** Random access to the given element index. */
+    /**
+     * Returns the element at {@code index}. Random access consumes elements
+     * before {@code index}; it cannot be combined with later iteration.
+     */
     public OnDemandValue get(int index) {
         document.ensureOpen();
         return new OnDemandValue(document, NativeBridge.oarrAt(document.arena(), handle, index));
     }
 
-    /** Iterate elements in document order (single pass). */
+    /**
+     * Iterates elements in document order (single pass).
+     */
     @Override
     public Iterator<OnDemandValue> iterator() {
         document.ensureOpen();
