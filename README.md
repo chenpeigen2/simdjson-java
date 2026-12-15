@@ -102,7 +102,8 @@ codes and functions for:
 
 Every public class and method is documented with Javadoc (class overview,
 `@param`, `@return`, `@throws`), and `./gradlew javadoc` writes the HTML usage
-reference to `build/docs/javadoc/index.html`.
+reference to `build/docs/javadoc/index.html` (a committed copy lives in
+`doc/index.html`).
 
 Gradle wrapper and Maven repositories point at Tencent mirrors
 (`mirrors.cloud.tencent.com`). The native library is written to
