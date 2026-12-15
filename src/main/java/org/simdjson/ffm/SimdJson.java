@@ -25,4 +25,9 @@ public final class SimdJson {
     public static String version() {
         return NativeBridge.version();
     }
+
+    /** Version of this FFM binding (see {@code SJ_FFI_VERSION} in native/simdjson_ffi.h). */
+    public static String ffiVersion() {
+        return NativeBridge.ffiVersion();
+    }
 }

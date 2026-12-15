@@ -79,6 +79,10 @@ int map_type(simdjson::dom::element_type type) {
 
 extern "C" {
 
+const char* sj_ffi_version(void) {
+    return SJ_FFI_VERSION;
+}
+
 const char* sj_version(void) {
     return SIMDJSON_VERSION;
 }

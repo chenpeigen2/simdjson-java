@@ -29,6 +29,7 @@ internal object NativeBridge {
     private val LINKER: Linker = Linker.nativeLinker()
     private val LOOKUP: SymbolLookup = loadLookup()
 
+    private val SJ_FFI_VERSION = link("sj_ffi_version", ADDRESS)
     private val SJ_VERSION = link("sj_version", ADDRESS)
     private val SJ_PADDING = link("sj_padding", JAVA_LONG)
     private val SJ_PARSE = link("sj_parse", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, ADDRESS)
@@ -85,6 +86,12 @@ internal object NativeBridge {
         val symbol = LOOKUP.find(name)
             .orElseThrow { UnsatisfiedLinkError("Missing native symbol: $name") }
         return LINKER.downcallHandle(symbol, descriptor)
+    }
+
+    @JvmStatic
+    fun ffiVersion(): String {
+        val segment = SJ_FFI_VERSION.invokeExact() as MemorySegment
+        return segment.reinterpret(Long.MAX_VALUE).getString(0)
     }
 
     @JvmStatic

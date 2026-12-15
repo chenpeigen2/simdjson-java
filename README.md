@@ -24,9 +24,16 @@ Requires JDK 22+ (tested on JDK 25) and a C++17 compiler (`clang++`).
 ## Build & test
 
 ```bash
-./gradlew test     # fetches upstream simdjson if needed, builds native lib, runs tests
-./gradlew bench    # ./gradlew bench -Pfile=... -Pn=2000
+./gradlew test                 # fetches upstream simdjson if needed, builds native lib, runs tests
+./gradlew bench                # ./gradlew bench -Pfile=... -Pn=2000
+./scripts/update-native.sh     # bump to the latest simdjson tag, rebuild, run tests
+./scripts/update-native.sh v5.4.1   # or pin a specific tag / branch / commit
 ```
+
+`update-native.sh` checks out the requested upstream ref, rewrites the
+`simdjsonRev` / `simdjsonVersion` pins in `build.gradle.kts`, rebuilds the
+native library and runs the tests. The build fails fast if `vendor/simdjson`'s
+`SIMDJSON_VERSION` does not match the pinned `simdjsonVersion`.
 
 Gradle wrapper and Maven repositories are pointed at Tencent mirrors
 (`mirrors.cloud.tencent.com`). The native library is written to
@@ -55,6 +62,13 @@ frees every `JsonValue` obtained from it. Values are therefore only valid while
 their document is open, and a document is confined to the thread that created
 it. Error conditions (invalid JSON, wrong type, missing field, out-of-bounds
 index) raise `SimdJsonException` carrying an `Error` code.
+
+## Versions
+
+- `SimdJson.version()` — upstream simdjson version (`SIMDJSON_VERSION`)
+- `SimdJson.ffiVersion()` — this binding's version (`SJ_FFI_VERSION` in `native/simdjson_ffi.h`)
+- `build.gradle.kts` pins the upstream commit (`simdjsonRev`) and version
+  (`simdjsonVersion`) used to build `build/native/libsimdjson_ffi.*`
 
 ## Design notes
 

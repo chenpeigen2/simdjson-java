@@ -30,6 +30,7 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 val simdjsonRev = "a84b977"
+val simdjsonVersion = "5.4.1"
 val vendorDir = layout.projectDirectory.dir("vendor/simdjson")
 val singleheader = vendorDir.dir("singleheader")
 val nativeOutDir = layout.buildDirectory.dir("native")
@@ -70,6 +71,15 @@ val buildNative by tasks.registering {
     )
     outputs.file(nativeLib)
     doLast {
+        val header = singleheader.file("simdjson.h").asFile.readText()
+        val actualVersion = Regex("#define SIMDJSON_VERSION \"([^\"]+)\"")
+            .find(header)?.groupValues?.get(1)
+        if (actualVersion != simdjsonVersion) {
+            throw GradleException(
+                "vendor/simdjson is version $actualVersion but build.gradle.kts pins $simdjsonVersion. " +
+                    "Run ./scripts/update-native.sh to sync the pinned revision and version."
+            )
+        }
         val output = nativeLib.get().asFile
         output.parentFile.mkdirs()
         val command = mutableListOf(

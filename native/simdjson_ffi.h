@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Version of this Java/native binding itself. */
+#define SJ_FFI_VERSION "0.1.0"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -33,6 +36,9 @@ enum sj_error {
     SJ_ERR_OUT_OF_MEMORY = 5,
     SJ_ERR_UNKNOWN = 6
 };
+
+/* Version of this binding (SJ_FFI_VERSION). */
+const char* sj_ffi_version(void);
 
 /* Version string of the bundled upstream simdjson. */
 const char* sj_version(void);

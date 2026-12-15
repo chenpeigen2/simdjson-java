@@ -111,4 +111,9 @@ class SimdJsonTest {
     void reportsUpstreamVersion() {
         assertTrue(SimdJson.version().startsWith("5."), SimdJson.version());
     }
+
+    @Test
+    void reportsBindingVersion() {
+        assertEquals("0.1.0", SimdJson.ffiVersion());
+    }
 }
