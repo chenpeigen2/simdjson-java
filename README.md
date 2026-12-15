@@ -3,81 +3,125 @@
 Java Foreign Function &amp; Memory (FFM) binding to the upstream C++
 [simdjson](https://github.com/simdjson/simdjson) library, used as a native
 baseline. No JNI, no code generation: Java calls a small `extern "C"` wrapper
-around simdjson's DOM API directly through `java.lang.foreign`.
+around simdjson's DOM, On-Demand and utility APIs directly through
+`java.lang.foreign`.
 
-- **Public API: Java** (`src/main/java/org/simdjson/ffm/`)
+- **Public API: Java** (`src/main/java/org/simdjson/ffm/`), Gson-style tree API
 - **Internal implementation: Kotlin** (`src/main/kotlin/org/simdjson/ffm/internal/NativeBridge.kt`)
 - **Native layer: C++17** (`native/simdjson_ffi.h`, `native/simdjson_ffi.cpp`)
 
 Requires JDK 22+ (tested on JDK 25) and a C++17 compiler (`clang++`).
 
-## Layout
+## Public API (Gson-style)
 
-- `native/simdjson_ffi.h` — stable C ABI (values, types, error codes)
-- `native/simdjson_ffi.cpp` — wrapper over `simdjson::dom` (amalgamated singleheader)
-- `vendor/simdjson/` — pinned upstream checkout (fetched on demand, not committed)
-- `src/main/java/org/simdjson/ffm/` — public Java API
-- `src/main/kotlin/org/simdjson/ffm/internal/` — FFM downcalls in Kotlin
-- `src/test/java/` — JUnit 5 tests against the public Java API
-- `src/bench/java/` — throughput baseline
+```java
+import org.simdjson.ffm.*;
+
+JsonElement element = JsonParser.parseString(json);
+JsonObject root = element.getAsJsonObject();
+
+long id = root.get("id").getAsLong();
+String name = root.get("user").getAsJsonObject().get("name").getAsString();
+JsonArray tags = root.get("tags").getAsJsonArray();
+for (JsonElement tag : tags) {
+    System.out.println(tag.getAsString());
+}
+String compact = root.toString();          // minified JSON
+String pretty = root.toPrettyString(2);    // pretty JSON
+```
+
+- `JsonParser`: `parseString`, `parseReader`, `parse(byte[])`,
+  `parse(byte[], offset, length)`, `parseFile(Path)`, `parseMany(...)`
+  (simdjson DOM stream).
+- `JsonElement`: `isJsonObject/Array/Primitive/Null`, `getAsJsonObject/Array/Primitive`,
+  `getAsString/Boolean/Number/Int/Long/Float/Double/Short/Byte/BigDecimal/BigInteger`,
+  `atPointer(String)`, `atPath(String)`, `atPathWithWildcard(String)`,
+  `toString()`, `toPrettyString(int)`.
+- `JsonObject`: `get`, `has`, `size`, `keySet`, `entrySet`, `asMap`.
+- `JsonArray`: `get(int)`, `size`, `iterator()`, `asList()`.
+- `JsonPrimitive`: `isString/isBoolean/isNumber`, numeric/boolean/string coercions.
+- `JsonNull`: Gson-style unsupported conversions.
+- `JsonValueType` (`NULL`, `BOOLEAN`, `INT64`, `UINT64`, `DOUBLE`, `STRING`,
+  `ARRAY`, `OBJECT`, `BIGINT`) and `JsonError` (all simdjson error codes with
+  `message()` / `isFatal()`); errors surface as `JsonSyntaxException` (extends
+  `JsonParseException`).
+- `SimdJson`: `version()`, `ffiVersion()`, `padding()`, `validateUtf8(...)`,
+  `minify(...)`, `load(Path)`, `availableImplementations()`,
+  `activeImplementation()`, `useImplementation(name)`, `errorMessage(code)`.
+
+### On-Demand API (single-pass, lazy)
+
+```java
+try (OnDemandDocument document = new OnDemandParser().parse(json)) {
+    OnDemandObject object = document.root().getAsObject();
+    long id = object.get("id").getAsLong();
+    OnDemandArray tags = object.get("tags").getAsArray();
+    for (OnDemandValue tag : tags) {
+        System.out.println(tag.getAsString());
+    }
+    System.out.println(object.get("user").getAsObject().get("name").rawJson());
+}
+```
+
+- `OnDemandParser`: `parse(byte[])`, `parse(byte[], offset, length)`,
+  `parse(String)`, `parseCopy(byte[])`.
+- `OnDemandDocument`: `root()`, `documentValue()`, `close()`.
+- `OnDemandValue`: `type`, `isNull`, `getAsString/Long/UnsignedLong/Double/Boolean`,
+  `getAsBigInteger`, `rawJson`, `rawJsonToken`, `getAsObject`, `getAsArray`,
+  `atPointer`.
+- `OnDemandObject`: `get` (ordered), `getUnordered`, `size`, `iterator()` over
+  `OnDemandField` (`getKey`, `getValue`).
+- `OnDemandArray`: `size`, `get(index)`, `iterator()`.
+
+On-Demand values are consumed once and containers are forward-only: do not mix
+random access with iteration on the same container.
+
+## Native C ABI
+
+`native/simdjson_ffi.h` exposes versioned (`SJ_FFI_VERSION`), stable error
+codes and functions for:
+
+- meta/version/errors/implementations, `sj_validate_utf8`, `sj_minify`
+- DOM: `sj_parse`, `sj_parse_copy`, `sj_load`, `sj_parse_many` stream,
+  `sj_doc_*`, `sj_val_*` (type, size, field iteration, get/at, string, int64,
+  uint64, double, bool, bigint, pointer/path/wildcard, JSON serialization)
+- On-Demand: `sj_ondemand_*`, `sj_oval_*`, `sj_oobj_*`, `sj_oarr_*`,
+  `sj_oiter_*` (parse, type, scalar getters, raw JSON, object/array
+  navigation, field lookup ordered/unordered, iteration)
 
 ## Build & test
 
 ```bash
-./gradlew test                 # fetches upstream simdjson if needed, builds native lib, runs tests
+./gradlew test                 # builds native lib, runs JUnit 5 tests
 ./gradlew bench                # ./gradlew bench -Pfile=... -Pn=2000
-./scripts/update-native.sh     # bump to the latest simdjson tag, rebuild, run tests
+./scripts/update-native.sh     # bump to the latest simdjson tag, rebuild, test
 ./scripts/update-native.sh v5.4.1   # or pin a specific tag / branch / commit
 ```
+
+Gradle wrapper and Maven repositories point at Tencent mirrors
+(`mirrors.cloud.tencent.com`). The native library is written to
+`build/native/libsimdjson_ffi.{dylib,so}` and can be overridden with
+`-Dsimdjson.ffm.library=/path/to/lib` or `SIMDJSON_FFM_LIBRARY`. On JDK 24+
+pass `--enable-native-access=ALL-UNNAMED` (or the module name).
 
 `update-native.sh` checks out the requested upstream ref, rewrites the
 `simdjsonRev` / `simdjsonVersion` pins in `build.gradle.kts`, rebuilds the
 native library and runs the tests. The build fails fast if `vendor/simdjson`'s
 `SIMDJSON_VERSION` does not match the pinned `simdjsonVersion`.
 
-Gradle wrapper and Maven repositories are pointed at Tencent mirrors
-(`mirrors.cloud.tencent.com`). The native library is written to
-`build/native/libsimdjson_ffi.{dylib,so}`; override at runtime with
-`-Dsimdjson.ffm.library=/path/to/lib` or `SIMDJSON_FFM_LIBRARY`. On JDK 24+ pass
-`--enable-native-access=ALL-UNNAMED` (or the module name).
-
-## Usage
-
-```java
-byte[] json = Files.readAllBytes(Path.of("twitter.json"));
-
-try (JsonDocument doc = SimdJson.parse(json)) {
-    JsonValue statuses = doc.root().get("statuses");
-    for (int i = 0; i < statuses.size(); i++) {
-        JsonValue user = statuses.get(i).get("user");
-        if (user.get("default_profile").asBoolean()) {
-            System.out.println(user.get("screen_name").asString());
-        }
-    }
-}
-```
-
-`JsonDocument` owns the native tape and the padded input buffer; closing it
-frees every `JsonValue` obtained from it. Values are therefore only valid while
-their document is open, and a document is confined to the thread that created
-it. Error conditions (invalid JSON, wrong type, missing field, out-of-bounds
-index) raise `SimdJsonException` carrying an `Error` code.
-
 ## Versions
 
-- `SimdJson.version()` — upstream simdjson version (`SIMDJSON_VERSION`)
-- `SimdJson.ffiVersion()` — this binding's version (`SJ_FFI_VERSION` in `native/simdjson_ffi.h`)
-- `build.gradle.kts` pins the upstream commit (`simdjsonRev`) and version
-  (`simdjsonVersion`) used to build `build/native/libsimdjson_ffi.*`
+- `SimdJson.version()` — upstream simdjson version (`SIMDJSON_VERSION`, 5.4.1)
+- `SimdJson.ffiVersion()` — binding version (`SJ_FFI_VERSION`, 0.2.0)
+- `build.gradle.kts` pins `simdjsonRev` and `simdjsonVersion`
 
-## Design notes
+## Layout
 
-- Input is copied once into an arena buffer with `simdjson::SIMDJSON_PADDING`
-  zeroed bytes, then parsed in place with `padded_string_view` (no second copy).
-- Values are opaque native handles owned by the document; no per-value `free`
-  and no JNI reference bookkeeping.
-- Error codes are normalized to a small stable enum in `simdjson_ffi.h` so
-  Java does not depend on upstream enum ordering.
-- The Kotlin internal bridge emits typed `MethodHandle.invokeExact` calls (no
-  boxing via `invokeWithArguments`), keeping the FFM call sites on the fast
-  path.
+- `native/simdjson_ffi.h` — C ABI (types, full error table, functions)
+- `native/simdjson_ffi.cpp` — wrapper over simdjson DOM/On-Demand/utilities
+- `vendor/simdjson/` — pinned upstream checkout (fetched on demand, not committed)
+- `src/main/java/org/simdjson/ffm/` — public Java API (Gson-style + On-Demand)
+- `src/main/kotlin/org/simdjson/ffm/internal/` — FFM downcalls
+- `src/test/java/` — JUnit 5 tests against the public Java API
+- `src/bench/java/` — throughput baseline
+- `scripts/update-native.sh` — upstream update script

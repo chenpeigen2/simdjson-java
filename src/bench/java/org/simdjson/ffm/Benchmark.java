@@ -47,19 +47,17 @@ public final class Benchmark {
     }
 
     private static long parseAndWalk(byte[] json) {
-        try (JsonDocument doc = SimdJson.parse(json)) {
-            JsonValue root = doc.root();
-            // twitter.json shape: {"statuses": [{"user": {"screen_name": ...}}]}
-            JsonValue statuses = root.get("statuses");
-            int count = statuses.size();
-            long matched = 0;
-            for (int i = 0; i < count; i++) {
-                JsonValue user = statuses.get(i).get("user");
-                if (user.get("default_profile").asBoolean()) {
-                    matched += user.get("screen_name").asString().length();
-                }
+        JsonObject root = JsonParser.parse(json).getAsJsonObject();
+        // twitter.json shape: {"statuses": [{"user": {"screen_name": ...}}]}
+        JsonArray statuses = root.get("statuses").getAsJsonArray();
+        int count = statuses.size();
+        long matched = 0;
+        for (int i = 0; i < count; i++) {
+            JsonObject user = statuses.get(i).getAsJsonObject().get("user").getAsJsonObject();
+            if (user.get("default_profile").getAsBoolean()) {
+                matched += user.get("screen_name").getAsString().length();
             }
-            return matched + count;
         }
+        return matched + count;
     }
 }

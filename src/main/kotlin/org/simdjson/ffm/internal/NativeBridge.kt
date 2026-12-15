@@ -17,14 +17,17 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Objects
+import org.simdjson.ffm.JsonSyntaxException
 
 /**
  * Thin FFM layer over the C API in `native/simdjson_ffi.h`.
  *
- * All out-pointers use the caller-supplied arena, so no per-call arena is
- * created. Native values are owned by their document and freed by [free].
+ * All functions are static for direct Java access. Error codes are checked
+ * centrally and surface as [JsonSyntaxException].
  */
 internal object NativeBridge {
+
+    class OIterEntry(@JvmField val key: String?, @JvmField val value: MemorySegment?)
 
     private val LINKER: Linker = Linker.nativeLinker()
     private val LOOKUP: SymbolLookup = loadLookup()
@@ -32,18 +35,74 @@ internal object NativeBridge {
     private val SJ_FFI_VERSION = link("sj_ffi_version", ADDRESS)
     private val SJ_VERSION = link("sj_version", ADDRESS)
     private val SJ_PADDING = link("sj_padding", JAVA_LONG)
-    private val SJ_PARSE = link("sj_parse", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, ADDRESS)
+    private val SJ_ERROR_MESSAGE = link("sj_error_message", ADDRESS, JAVA_INT)
+    private val SJ_ERROR_IS_FATAL = link("sj_error_is_fatal", JAVA_BYTE, JAVA_INT)
+
+    private val SJ_IMPLEMENTATION_COUNT = link("sj_implementation_count", JAVA_LONG)
+    private val SJ_IMPLEMENTATION_NAME = link("sj_implementation_name", ADDRESS, JAVA_LONG)
+    private val SJ_IMPLEMENTATION_DESCRIPTION = link("sj_implementation_description", ADDRESS, JAVA_LONG)
+    private val SJ_IMPLEMENTATION_SUPPORTED = link("sj_implementation_supported", JAVA_BYTE, JAVA_LONG)
+    private val SJ_ACTIVE_IMPLEMENTATION_NAME = link("sj_active_implementation_name", ADDRESS)
+    private val SJ_SET_IMPLEMENTATION = link("sj_set_implementation", JAVA_INT, ADDRESS, JAVA_LONG)
+
+    private val SJ_VALIDATE_UTF8 = link("sj_validate_utf8", JAVA_BYTE, ADDRESS, JAVA_LONG)
+    private val SJ_MINIFY = link("sj_minify", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS)
+
+    private val SJ_PARSE = link("sj_parse", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_INT, ADDRESS)
+    private val SJ_PARSE_COPY = link("sj_parse_copy", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT, ADDRESS)
+    private val SJ_LOAD = link("sj_load", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT, ADDRESS)
     private val SJ_DOC_FREE = link("sj_doc_free", null, ADDRESS)
     private val SJ_DOC_ROOT = link("sj_doc_root", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_DOC_CAPACITY = link("sj_doc_capacity", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_DOC_MAX_DEPTH = link("sj_doc_max_depth", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_PARSE_MANY = link("sj_parse_many", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG, ADDRESS)
+    private val SJ_STREAM_NEXT = link("sj_stream_next", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_STREAM_TRUNCATED_BYTES = link("sj_stream_truncated_bytes", JAVA_LONG, ADDRESS)
+    private val SJ_STREAM_FREE = link("sj_stream_free", null, ADDRESS)
+
     private val SJ_VAL_TYPE = link("sj_val_type", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_VAL_IS_NUMBER = link("sj_val_is_number", JAVA_INT, ADDRESS, ADDRESS)
     private val SJ_VAL_GET = link("sj_val_get", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
     private val SJ_VAL_AT = link("sj_val_at", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS)
     private val SJ_VAL_SIZE = link("sj_val_size", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_VAL_FIELD_AT = link("sj_val_field_at", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS)
     private val SJ_VAL_STRING = link("sj_val_string", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
     private val SJ_VAL_INT64 = link("sj_val_int64", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_VAL_UINT64 = link("sj_val_uint64", JAVA_INT, ADDRESS, ADDRESS)
     private val SJ_VAL_DOUBLE = link("sj_val_double", JAVA_INT, ADDRESS, ADDRESS)
     private val SJ_VAL_BOOL = link("sj_val_bool", JAVA_INT, ADDRESS, ADDRESS)
-    private val SJ_ERROR_MESSAGE = link("sj_error_message", ADDRESS, JAVA_INT)
+    private val SJ_VAL_BIGINT = link("sj_val_bigint", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_VAL_AT_POINTER = link("sj_val_at_pointer", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_VAL_AT_PATH = link("sj_val_at_path", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_VAL_AT_PATH_WILDCARD = link("sj_val_at_path_wildcard", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS)
+    private val SJ_VAL_TO_JSON = link("sj_val_to_json", JAVA_INT, ADDRESS, JAVA_BYTE, JAVA_INT, ADDRESS, ADDRESS)
+
+    private val SJ_ONDEMAND_PARSE = link("sj_ondemand_parse", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_INT, ADDRESS)
+    private val SJ_ONDEMAND_PARSE_COPY = link("sj_ondemand_parse_copy", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT, ADDRESS)
+    private val SJ_ONDEMAND_FREE = link("sj_ondemand_free", null, ADDRESS)
+    private val SJ_ONDEMAND_ROOT = link("sj_ondemand_root", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_ONDEMAND_DOC_VALUE = link("sj_ondemand_doc_value", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_TYPE = link("sj_oval_type", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_IS_NULL = link("sj_oval_is_null", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_STRING = link("sj_oval_string", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_OVAL_INT64 = link("sj_oval_int64", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_UINT64 = link("sj_oval_uint64", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_DOUBLE = link("sj_oval_double", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_BOOL = link("sj_oval_bool", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_BIGINT = link("sj_oval_bigint", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_OVAL_RAW_JSON = link("sj_oval_raw_json", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_OVAL_RAW_JSON_TOKEN = link("sj_oval_raw_json_token", JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+    private val SJ_OVAL_OBJECT = link("sj_oval_object", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_ARRAY = link("sj_oval_array", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OVAL_AT_POINTER = link("sj_oval_at_pointer", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_OOBJ_FIND_FIELD = link("sj_oobj_find_field", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_OOBJ_FIND_FIELD_UNORDERED = link("sj_oobj_find_field_unordered", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_OOBJ_SIZE = link("sj_oobj_size", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OOBJ_BEGIN = link("sj_oobj_begin", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OARR_SIZE = link("sj_oarr_size", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OARR_AT = link("sj_oarr_at", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS)
+    private val SJ_OARR_BEGIN = link("sj_oarr_begin", JAVA_INT, ADDRESS, ADDRESS)
+    private val SJ_OITER_NEXT = link("sj_oiter_next", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)
 
     private fun loadLookup(): SymbolLookup {
         val library = findLibrary()
@@ -88,132 +147,542 @@ internal object NativeBridge {
         return LINKER.downcallHandle(symbol, descriptor)
     }
 
-    @JvmStatic
-    fun ffiVersion(): String {
-        val segment = SJ_FFI_VERSION.invokeExact() as MemorySegment
-        return segment.reinterpret(Long.MAX_VALUE).getString(0)
+    private fun cString(segment: MemorySegment): String =
+        segment.reinterpret(Long.MAX_VALUE).getString(0)
+
+    private fun viewString(arena: Arena, pointer: MemorySegment, length: Long): String {
+        if (length == 0L) return ""
+        val data = pointer.reinterpret(length)
+        return String(data.toArray(JAVA_BYTE), UTF_8)
     }
 
-    @JvmStatic
-    fun version(): String {
-        val segment = SJ_VERSION.invokeExact() as MemorySegment
-        return segment.reinterpret(Long.MAX_VALUE).getString(0)
+    private fun check(code: Int) {
+        if (code != 0) {
+            throw JsonSyntaxException(code)
+        }
     }
+
+    private fun allocBuffer(arena: Arena, json: ByteArray, offset: Int, length: Int): Pair<MemorySegment, Long> {
+        Objects.checkFromIndexSize(offset, length, json.size)
+        val padding = padding()
+        val buffer = arena.allocate(length + padding)
+        if (length > 0) {
+            MemorySegment.copy(json, offset, buffer, JAVA_BYTE, 0, length)
+        }
+        return Pair(buffer, length.toLong())
+    }
+
+    /* ------------------------------------------------------------- meta --- */
+
+    @JvmStatic
+    fun ffiVersion(): String = cString(SJ_FFI_VERSION.invokeExact() as MemorySegment)
+
+    @JvmStatic
+    fun version(): String = cString(SJ_VERSION.invokeExact() as MemorySegment)
 
     @JvmStatic
     fun padding(): Long = SJ_PADDING.invokeExact() as Long
 
     @JvmStatic
-    fun parse(arena: Arena, json: ByteArray, offset: Int, length: Int): MemorySegment {
-        Objects.checkFromIndexSize(offset, length, json.size)
-        val padding = padding()
-        // Arena memory is zero-filled, so the padding required by simdjson is
-        // already in place.
-        val buffer = arena.allocate(length + padding)
-        MemorySegment.copy(json, offset, buffer, JAVA_BYTE, 0, length)
+    fun errorMessage(code: Int): String =
+        cString(SJ_ERROR_MESSAGE.invokeExact(code) as MemorySegment)
+
+    @JvmStatic
+    fun errorIsFatal(code: Int): Boolean =
+        (SJ_ERROR_IS_FATAL.invokeExact(code) as Byte).toInt() != 0
+
+    /* ------------------------------------------------ implementations --- */
+
+    @JvmStatic
+    fun implementationCount(): Int = (SJ_IMPLEMENTATION_COUNT.invokeExact() as Long).toInt()
+
+    @JvmStatic
+    fun implementationName(index: Int): String? {
+        val seg = SJ_IMPLEMENTATION_NAME.invokeExact(index.toLong()) as MemorySegment
+        return if (seg.address() == 0L) null else cString(seg)
+    }
+
+    @JvmStatic
+    fun implementationDescription(index: Int): String? {
+        val seg = SJ_IMPLEMENTATION_DESCRIPTION.invokeExact(index.toLong()) as MemorySegment
+        return if (seg.address() == 0L) null else cString(seg)
+    }
+
+    @JvmStatic
+    fun implementationSupported(index: Int): Boolean =
+        (SJ_IMPLEMENTATION_SUPPORTED.invokeExact(index.toLong()) as Byte).toInt() != 0
+
+    @JvmStatic
+    fun activeImplementationName(): String =
+        cString(SJ_ACTIVE_IMPLEMENTATION_NAME.invokeExact() as MemorySegment)
+
+    @JvmStatic
+    fun setImplementation(name: String) {
+        val arena = Arena.ofConfined()
+        try {
+            val seg = arena.allocateFrom(name)
+            val code = SJ_SET_IMPLEMENTATION.invokeExact(seg, seg.byteSize() - 1) as Int
+            check(code)
+        } finally {
+            arena.close()
+        }
+    }
+
+    /* ------------------------------------------------------- utilities --- */
+
+    @JvmStatic
+    fun validateUtf8(json: ByteArray, offset: Int, length: Int): Boolean {
+        val arena = Arena.ofConfined()
+        try {
+            Objects.checkFromIndexSize(offset, length, json.size)
+            val buffer = arena.allocate(length.toLong().coerceAtLeast(0))
+            if (length > 0) {
+                MemorySegment.copy(json, offset, buffer, JAVA_BYTE, 0, length)
+            }
+            return (SJ_VALIDATE_UTF8.invokeExact(buffer, length.toLong()) as Byte).toInt() != 0
+        } finally {
+            arena.close()
+        }
+    }
+
+    @JvmStatic
+    fun minify(json: ByteArray, offset: Int, length: Int): ByteArray {
+        val arena = Arena.ofConfined()
+        try {
+            Objects.checkFromIndexSize(offset, length, json.size)
+            val src = arena.allocate(length.toLong().coerceAtLeast(0) + padding())
+            if (length > 0) {
+                MemorySegment.copy(json, offset, src, JAVA_BYTE, 0, length)
+            }
+            val dst = arena.allocate(length.toLong().coerceAtLeast(0) + padding())
+            val outLen = arena.allocate(JAVA_LONG)
+            val code = SJ_MINIFY.invokeExact(src, length.toLong(), dst, dst.byteSize(), outLen) as Int
+            check(code)
+            val len = outLen.get(JAVA_LONG, 0)
+            if (len == 0L) return ByteArray(0)
+            return dst.reinterpret(len).toArray(JAVA_BYTE)
+        } finally {
+            arena.close()
+        }
+    }
+
+    /* --------------------------------------------------------- DOM API --- */
+
+    @JvmStatic
+    fun parse(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
+        val (buffer, len) = allocBuffer(arena, json, offset, length)
         val out = arena.allocate(ADDRESS)
-        val code = SJ_PARSE.invokeExact(buffer, length.toLong(), length + padding, out) as Int
+        val code = SJ_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, out) as Int
         check(code)
         return out.get(ADDRESS, 0)
     }
 
     @JvmStatic
-    fun free(doc: MemorySegment) {
+    fun parseCopy(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
+        Objects.checkFromIndexSize(offset, length, json.size)
+        val temp = arena.allocate(length.toLong().coerceAtLeast(0))
+        if (length > 0) {
+            MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
+        }
+        val out = arena.allocate(ADDRESS)
+        val code = SJ_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+        check(code)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun load(arena: Arena, path: String, flags: Int): MemorySegment {
+        val pathSeg = arena.allocateFrom(path)
+        val out = arena.allocate(ADDRESS)
+        val code = SJ_LOAD.invokeExact(pathSeg, pathSeg.byteSize() - 1, flags, out) as Int
+        check(code)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun docFree(doc: MemorySegment) {
         SJ_DOC_FREE.invokeExact(doc)
     }
 
     @JvmStatic
     fun root(arena: Arena, doc: MemorySegment): MemorySegment {
         val out = arena.allocate(ADDRESS)
-        val code = SJ_DOC_ROOT.invokeExact(doc, out) as Int
+        check(SJ_DOC_ROOT.invokeExact(doc, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun docCapacity(arena: Arena, doc: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_DOC_CAPACITY.invokeExact(doc, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun docMaxDepth(arena: Arena, doc: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_DOC_MAX_DEPTH.invokeExact(doc, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun parseMany(arena: Arena, json: ByteArray, offset: Int, length: Int, batchSize: Long): MemorySegment {
+        val (buffer, len) = allocBuffer(arena, json, offset, length)
+        val out = arena.allocate(ADDRESS)
+        val code = SJ_PARSE_MANY.invokeExact(buffer, len, buffer.byteSize(), batchSize, out) as Int
         check(code)
         return out.get(ADDRESS, 0)
     }
 
     @JvmStatic
-    fun type(arena: Arena, value: MemorySegment): Int {
+    fun streamNext(arena: Arena, stream: MemorySegment): MemorySegment? {
+        val out = arena.allocate(ADDRESS)
+        val done = arena.allocate(JAVA_BYTE)
+        check(SJ_STREAM_NEXT.invokeExact(stream, out, done) as Int)
+        if (done.get(JAVA_BYTE, 0).toInt() != 0) return null
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun streamTruncatedBytes(stream: MemorySegment): Long =
+        SJ_STREAM_TRUNCATED_BYTES.invokeExact(stream) as Long
+
+    @JvmStatic
+    fun streamFree(stream: MemorySegment) {
+        SJ_STREAM_FREE.invokeExact(stream)
+    }
+
+    @JvmStatic
+    fun valType(arena: Arena, value: MemorySegment): Int {
         val out = arena.allocate(JAVA_INT)
-        val code = SJ_VAL_TYPE.invokeExact(value, out) as Int
-        check(code)
+        check(SJ_VAL_TYPE.invokeExact(value, out) as Int)
         return out.get(JAVA_INT, 0)
     }
 
     @JvmStatic
-    fun get(arena: Arena, value: MemorySegment, key: String): MemorySegment {
-        val keySegment = arena.allocateFrom(key)
-        val keyLength = keySegment.byteSize() - 1 // exclude NUL terminator
+    fun valIsNumber(arena: Arena, value: MemorySegment): Boolean {
+        val out = arena.allocate(JAVA_BYTE)
+        check(SJ_VAL_IS_NUMBER.invokeExact(value, out) as Int)
+        return out.get(JAVA_BYTE, 0).toInt() != 0
+    }
+
+    @JvmStatic
+    fun valGet(arena: Arena, value: MemorySegment, key: String): MemorySegment {
+        val keySeg = arena.allocateFrom(key)
         val out = arena.allocate(ADDRESS)
-        val code = SJ_VAL_GET.invokeExact(value, keySegment, keyLength, out) as Int
-        check(code)
+        check(SJ_VAL_GET.invokeExact(value, keySeg, keySeg.byteSize() - 1, out) as Int)
         return out.get(ADDRESS, 0)
     }
 
     @JvmStatic
-    fun at(arena: Arena, value: MemorySegment, index: Long): MemorySegment {
+    fun valAt(arena: Arena, value: MemorySegment, index: Long): MemorySegment {
         val out = arena.allocate(ADDRESS)
-        val code = SJ_VAL_AT.invokeExact(value, index, out) as Int
-        check(code)
+        check(SJ_VAL_AT.invokeExact(value, index, out) as Int)
         return out.get(ADDRESS, 0)
     }
 
     @JvmStatic
-    fun size(arena: Arena, value: MemorySegment): Long {
+    fun valSize(arena: Arena, value: MemorySegment): Long {
         val out = arena.allocate(JAVA_LONG)
-        val code = SJ_VAL_SIZE.invokeExact(value, out) as Int
-        check(code)
+        check(SJ_VAL_SIZE.invokeExact(value, out) as Int)
         return out.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
-    fun string(arena: Arena, value: MemorySegment): String {
-        val pointer = arena.allocate(ADDRESS)
-        val length = arena.allocate(JAVA_LONG)
-        val code = SJ_VAL_STRING.invokeExact(value, pointer, length) as Int
-        check(code)
-        val len = length.get(JAVA_LONG, 0)
-        if (len == 0L) {
-            return ""
-        }
-        val data = pointer.get(ADDRESS, 0).reinterpret(len)
-        return String(data.toArray(JAVA_BYTE), UTF_8)
+    fun valFieldKey(arena: Arena, value: MemorySegment, index: Long): String {
+        val keyPtr = arena.allocate(ADDRESS)
+        val keyLen = arena.allocate(JAVA_LONG)
+        val out = arena.allocate(ADDRESS)
+        check(SJ_VAL_FIELD_AT.invokeExact(value, index, keyPtr, keyLen, out) as Int)
+        return viewString(arena, keyPtr.get(ADDRESS, 0), keyLen.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
-    fun int64(arena: Arena, value: MemorySegment): Long {
+    fun valFieldAt(arena: Arena, value: MemorySegment, index: Long): MemorySegment {
+        val keyPtr = arena.allocate(ADDRESS)
+        val keyLen = arena.allocate(JAVA_LONG)
+        val out = arena.allocate(ADDRESS)
+        check(SJ_VAL_FIELD_AT.invokeExact(value, index, keyPtr, keyLen, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun valString(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_VAL_STRING.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    @JvmStatic
+    fun valInt64(arena: Arena, value: MemorySegment): Long {
         val out = arena.allocate(JAVA_LONG)
-        val code = SJ_VAL_INT64.invokeExact(value, out) as Int
-        check(code)
+        check(SJ_VAL_INT64.invokeExact(value, out) as Int)
         return out.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
-    fun doubleValue(arena: Arena, value: MemorySegment): Double {
+    fun valUint64(arena: Arena, value: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_VAL_UINT64.invokeExact(value, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun valDouble(arena: Arena, value: MemorySegment): Double {
         val out = arena.allocate(JAVA_DOUBLE)
-        val code = SJ_VAL_DOUBLE.invokeExact(value, out) as Int
-        check(code)
+        check(SJ_VAL_DOUBLE.invokeExact(value, out) as Int)
         return out.get(JAVA_DOUBLE, 0)
     }
 
     @JvmStatic
-    fun bool(arena: Arena, value: MemorySegment): Boolean {
+    fun valBool(arena: Arena, value: MemorySegment): Boolean {
         val out = arena.allocate(JAVA_BYTE)
-        val code = SJ_VAL_BOOL.invokeExact(value, out) as Int
-        check(code)
-        return out.get(JAVA_BYTE, 0) != 0.toByte()
+        check(SJ_VAL_BOOL.invokeExact(value, out) as Int)
+        return out.get(JAVA_BYTE, 0).toInt() != 0
     }
 
     @JvmStatic
-    fun errorMessage(code: Int): String {
-        val segment = SJ_ERROR_MESSAGE.invokeExact(code) as MemorySegment
-        if (segment.address() == 0L) {
-            return "Unknown error"
-        }
-        return segment.reinterpret(Long.MAX_VALUE).getString(0)
+    fun valBigint(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_VAL_BIGINT.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
     }
 
-    private fun check(code: Int) {
-        if (code != 0) {
-            throw org.simdjson.ffm.SimdJsonException(code)
+    @JvmStatic
+    fun valAtPointer(arena: Arena, value: MemorySegment, pointer: String): MemorySegment {
+        val pointerSeg = arena.allocateFrom(pointer)
+        val out = arena.allocate(ADDRESS)
+        check(SJ_VAL_AT_POINTER.invokeExact(value, pointerSeg, pointerSeg.byteSize() - 1, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun valAtPath(arena: Arena, value: MemorySegment, path: String): MemorySegment {
+        val pathSeg = arena.allocateFrom(path)
+        val out = arena.allocate(ADDRESS)
+        check(SJ_VAL_AT_PATH.invokeExact(value, pathSeg, pathSeg.byteSize() - 1, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun valAtPathWildcard(arena: Arena, value: MemorySegment, path: String): Array<MemorySegment> {
+        val pathSeg = arena.allocateFrom(path)
+        val out = arena.allocate(ADDRESS)
+        val count = arena.allocate(JAVA_LONG)
+        check(SJ_VAL_AT_PATH_WILDCARD.invokeExact(value, pathSeg, pathSeg.byteSize() - 1, out, count) as Int)
+        val total = count.get(JAVA_LONG, 0).toInt()
+        val base = out.get(ADDRESS, 0).reinterpret(total.toLong() * ADDRESS.byteSize())
+        return Array(total) { index -> base.get(ADDRESS, index.toLong() * ADDRESS.byteSize()) }
+    }
+
+    @JvmStatic
+    fun valToJson(arena: Arena, value: MemorySegment, pretty: Boolean, indentStep: Int): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        val code = SJ_VAL_TO_JSON.invokeExact(
+            value, if (pretty) 1.toByte() else 0.toByte(), indentStep, ptr, len
+        ) as Int
+        check(code)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    /* ---------------------------------------------------- On-Demand API --- */
+
+    @JvmStatic
+    fun ondemandParse(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
+        val (buffer, len) = allocBuffer(arena, json, offset, length)
+        val out = arena.allocate(ADDRESS)
+        val code = SJ_ONDEMAND_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, out) as Int
+        check(code)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ondemandParseCopy(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
+        Objects.checkFromIndexSize(offset, length, json.size)
+        val temp = arena.allocate(length.toLong().coerceAtLeast(0))
+        if (length > 0) {
+            MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
         }
+        val out = arena.allocate(ADDRESS)
+        val code = SJ_ONDEMAND_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+        check(code)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ondemandFree(doc: MemorySegment) {
+        SJ_ONDEMAND_FREE.invokeExact(doc)
+    }
+
+    @JvmStatic
+    fun ondemandRoot(arena: Arena, doc: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_ONDEMAND_ROOT.invokeExact(doc, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ondemandDocValue(arena: Arena, doc: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_ONDEMAND_DOC_VALUE.invokeExact(doc, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ovalType(arena: Arena, value: MemorySegment): Int {
+        val out = arena.allocate(JAVA_INT)
+        check(SJ_OVAL_TYPE.invokeExact(value, out) as Int)
+        return out.get(JAVA_INT, 0)
+    }
+
+    @JvmStatic
+    fun ovalIsNull(arena: Arena, value: MemorySegment): Boolean {
+        val out = arena.allocate(JAVA_BYTE)
+        check(SJ_OVAL_IS_NULL.invokeExact(value, out) as Int)
+        return out.get(JAVA_BYTE, 0).toInt() != 0
+    }
+
+    @JvmStatic
+    fun ovalString(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_STRING.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    @JvmStatic
+    fun ovalInt64(arena: Arena, value: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_INT64.invokeExact(value, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun ovalUint64(arena: Arena, value: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_UINT64.invokeExact(value, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun ovalDouble(arena: Arena, value: MemorySegment): Double {
+        val out = arena.allocate(JAVA_DOUBLE)
+        check(SJ_OVAL_DOUBLE.invokeExact(value, out) as Int)
+        return out.get(JAVA_DOUBLE, 0)
+    }
+
+    @JvmStatic
+    fun ovalBool(arena: Arena, value: MemorySegment): Boolean {
+        val out = arena.allocate(JAVA_BYTE)
+        check(SJ_OVAL_BOOL.invokeExact(value, out) as Int)
+        return out.get(JAVA_BYTE, 0).toInt() != 0
+    }
+
+    @JvmStatic
+    fun ovalBigint(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_BIGINT.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    @JvmStatic
+    fun ovalRawJson(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_RAW_JSON.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    @JvmStatic
+    fun ovalRawJsonToken(arena: Arena, value: MemorySegment): String {
+        val ptr = arena.allocate(ADDRESS)
+        val len = arena.allocate(JAVA_LONG)
+        check(SJ_OVAL_RAW_JSON_TOKEN.invokeExact(value, ptr, len) as Int)
+        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+    }
+
+    @JvmStatic
+    fun ovalObject(arena: Arena, value: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OVAL_OBJECT.invokeExact(value, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ovalArray(arena: Arena, value: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OVAL_ARRAY.invokeExact(value, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun ovalAtPointer(arena: Arena, value: MemorySegment, pointer: String): MemorySegment {
+        val pointerSeg = arena.allocateFrom(pointer)
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OVAL_AT_POINTER.invokeExact(value, pointerSeg, pointerSeg.byteSize() - 1, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun oobjFindField(arena: Arena, obj: MemorySegment, key: String, unordered: Boolean): MemorySegment {
+        val keySeg = arena.allocateFrom(key)
+        val out = arena.allocate(ADDRESS)
+        val handle = if (unordered) SJ_OOBJ_FIND_FIELD_UNORDERED else SJ_OOBJ_FIND_FIELD
+        check(handle.invokeExact(obj, keySeg, keySeg.byteSize() - 1, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun oobjSize(arena: Arena, obj: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_OOBJ_SIZE.invokeExact(obj, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun oobjBegin(arena: Arena, obj: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OOBJ_BEGIN.invokeExact(obj, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun oarrSize(arena: Arena, arr: MemorySegment): Long {
+        val out = arena.allocate(JAVA_LONG)
+        check(SJ_OARR_SIZE.invokeExact(arr, out) as Int)
+        return out.get(JAVA_LONG, 0)
+    }
+
+    @JvmStatic
+    fun oarrAt(arena: Arena, arr: MemorySegment, index: Long): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OARR_AT.invokeExact(arr, index, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun oarrBegin(arena: Arena, arr: MemorySegment): MemorySegment {
+        val out = arena.allocate(ADDRESS)
+        check(SJ_OARR_BEGIN.invokeExact(arr, out) as Int)
+        return out.get(ADDRESS, 0)
+    }
+
+    @JvmStatic
+    fun oiterNext(arena: Arena, iter: MemorySegment): OIterEntry? {
+        val keyPtr = arena.allocate(ADDRESS)
+        val keyLen = arena.allocate(JAVA_LONG)
+        val out = arena.allocate(ADDRESS)
+        val done = arena.allocate(JAVA_BYTE)
+        check(SJ_OITER_NEXT.invokeExact(iter, keyPtr, keyLen, out, done) as Int)
+        if (done.get(JAVA_BYTE, 0).toInt() != 0) return null
+        val keyAddress = keyPtr.get(ADDRESS, 0)
+        val key = if (keyAddress.address() == 0L) null else {
+            viewString(arena, keyAddress, keyLen.get(JAVA_LONG, 0))
+        }
+        return OIterEntry(key, out.get(ADDRESS, 0))
     }
 }
