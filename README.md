@@ -130,7 +130,7 @@ native library and runs the tests. The build fails fast if `vendor/simdjson`'s
 ## Versions
 
 - `SimdJson.version()` - upstream simdjson version (`SIMDJSON_VERSION`, 5.4.1)
-- `SimdJson.ffiVersion()` - binding version (`SJ_FFI_VERSION`, 0.1.0)
+- `SimdJson.ffiVersion()` - binding version (`SJ_FFI_VERSION`, 0.1.1)
 - `build.gradle.kts` pins `simdjsonRev` and `simdjsonVersion`
 
 ## Layout

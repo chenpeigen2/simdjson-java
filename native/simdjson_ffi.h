@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 /* Version of this Java/native binding itself. */
-#define SJ_FFI_VERSION "0.1.0"
+#define SJ_FFI_VERSION "0.1.1"
 
 typedef struct sj_doc sj_doc;
 typedef struct sj_val sj_val;

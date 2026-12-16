@@ -13,7 +13,7 @@ class SimdJsonUtilitiesTest {
     @Test
     void versionsPaddingAndErrorMessage() {
         assertTrue(SimdJson.version().startsWith("5."));
-        assertEquals("0.1.0", SimdJson.ffiVersion());
+        assertEquals("0.1.1", SimdJson.ffiVersion());
         assertTrue(SimdJson.padding() >= 64);
         assertTrue(SimdJson.errorMessage(JsonError.NO_SUCH_FIELD.code()).contains("field"));
         assertEquals("Success", SimdJson.errorMessage(JsonError.OK.code()));
