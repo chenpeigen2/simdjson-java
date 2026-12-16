@@ -47,12 +47,8 @@ final class NativeDocument {
 
     static NativeDocument parse(byte[] json, int offset, int length, int flags) {
         Arena arena = Arena.ofAuto();
-        try {
-            MemorySegment pointer = NativeBridge.parse(arena, json, offset, length, flags);
-            return new NativeDocument(arena, pointer, false);
-        } catch (RuntimeException e) {
-            throw e;
-        }
+        MemorySegment pointer = NativeBridge.parse(arena, json, offset, length, flags);
+        return new NativeDocument(arena, pointer, false);
     }
 
     static NativeDocument parseCopy(byte[] json, int offset, int length, int flags) {

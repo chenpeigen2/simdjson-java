@@ -280,14 +280,21 @@ internal object NativeBridge {
     @JvmStatic
     fun parseCopy(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
         Objects.checkFromIndexSize(offset, length, json.size)
-        val temp = arena.allocate(length.toLong().coerceAtLeast(0))
-        if (length > 0) {
-            MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
+        // Transient native buffer, freed immediately after the copy; keeps the
+        // caller's long-lived arena small (no GC-heap churn for large inputs).
+        val scratch = Arena.ofConfined()
+        try {
+            val temp = scratch.allocate(length.toLong().coerceAtLeast(0))
+            if (length > 0) {
+                MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
+            }
+            val out = arena.allocate(ADDRESS)
+            val code = SJ_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+            check(code)
+            return out.get(ADDRESS, 0)
+        } finally {
+            scratch.close()
         }
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
-        check(code)
-        return out.get(ADDRESS, 0)
     }
 
     @JvmStatic
@@ -502,14 +509,19 @@ internal object NativeBridge {
     @JvmStatic
     fun ondemandParseCopy(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
         Objects.checkFromIndexSize(offset, length, json.size)
-        val temp = arena.allocate(length.toLong().coerceAtLeast(0))
-        if (length > 0) {
-            MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
+        val scratch = Arena.ofConfined()
+        try {
+            val temp = scratch.allocate(length.toLong().coerceAtLeast(0))
+            if (length > 0) {
+                MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
+            }
+            val out = arena.allocate(ADDRESS)
+            val code = SJ_ONDEMAND_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+            check(code)
+            return out.get(ADDRESS, 0)
+        } finally {
+            scratch.close()
         }
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_ONDEMAND_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
-        check(code)
-        return out.get(ADDRESS, 0)
     }
 
     @JvmStatic

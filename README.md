@@ -103,10 +103,13 @@ codes and functions for:
 ## Build & test
 
 ```bash
-./gradlew test                 # builds native lib, runs JUnit 5 tests (60 tests)
+./gradlew test                 # builds native lib, runs JUnit 5 tests (63 tests)
 ./gradlew javadoc              # generates HTML API docs in build/docs/javadoc
 ./gradlew javadocJar           # packages the API docs as a jar
-./gradlew bench                # ./gradlew bench -Pfile=... -Pn=2000
+./gradlew generateDataset      # writes build/dataset/bench.json (10,000 records)
+./gradlew bench                # dataset + parse comparison (Gson/fastjson2/Jackson)
+./gradlew bench -Pn=300        # iterations per library
+./gradlew bench -Pfile=vendor/simdjson/jsonexamples/twitter.json
 ./scripts/update-native.sh     # bump to the latest simdjson tag, rebuild, test
 ./scripts/update-native.sh v5.4.1   # or pin a specific tag / branch / commit
 ```
@@ -127,6 +130,56 @@ pass `--enable-native-access=ALL-UNNAMED` (or the module name).
 native library and runs the tests. The build fails fast if `vendor/simdjson`'s
 `SIMDJSON_VERSION` does not match the pinned `simdjsonVersion`.
 
+## Benchmark
+
+`scripts/generate_dataset.py` deterministically generates a synthetic JSON array
+(default: 10,000 records, 2,929,086 bytes, seed 42). Each record contains
+strings (including escaped `\n`, `\"` and `\uXXXX` sequences), booleans,
+integers, doubles, arrays and a nested `profile` object:
+
+```json
+{"id":0,"name":"user_0","email":"user_0@example.com","active":true,"verified":true,
+ "score":42.1234,"balance":123456789,"tags":["java","json","api"],
+ "scores":[1,2,3,4,5],
+ "profile":{"city":"Berlin","country":"DE","visits":123,"bio":"quick engineer ..."}}
+```
+
+`./gradlew bench` runs `Benchmark` (`src/test/java/org/simdjson/ffm/Benchmark.java`)
+against the generated dataset and compares parse-only throughput of the tree
+parsers from `simdjson-ffm`, Gson (`JsonParser.parseString`), fastjson2
+(`JSON.parse`) and Jackson (`ObjectMapper.readTree`). Gson, fastjson2 and
+Jackson are declared as `testImplementation` dependencies; the benchmark is
+not part of the published API. Input is pre-decoded to a Java `String` once
+for the JVM libraries, while `simdjson-ffm` receives the UTF-8 `byte[]`
+directly. Each library runs a warmup then the timed loop; measured on:
+
+- Apple M1, macOS arm64, Temurin JDK 25.0.5.1
+- simdjson 5.4.1 / simdjson-ffm 0.1.1
+- Gson 2.13.2, fastjson2 2.0.66, Jackson 2.22.4
+
+Synthetic dataset (2,929,086 bytes, 300 iterations):
+
+| Library | Version | Throughput (ops/s) | Throughput (MB/s) |
+|---|---|---:|---:|
+| simdjson-ffm (DOM) | ffi 0.1.1 | 146.7 | 409.7 |
+| fastjson2 | 2.0.66 | 113.3 | 316.5 |
+| Jackson | 2.22.4 | 62.5 | 174.6 |
+| Gson | 2.13.2 | 45.4 | 126.7 |
+
+`twitter.json` (631,515 bytes from upstream `jsonexamples`, 200 iterations):
+
+| Library | Version | Throughput (ops/s) | Throughput (MB/s) |
+|---|---|---:|---:|
+| simdjson-ffm (DOM) | ffi 0.1.1 | 1464.5 | 882.0 |
+| fastjson2 | 2.0.66 | 722.1 | 434.9 |
+| Gson | 2.13.2 | 309.9 | 186.7 |
+| Jackson | 2.22.4 | 270.0 | 162.6 |
+
+Throughput numbers are parse-only (building each library's tree) and vary by
+machine and run; rerun `./gradlew bench` on your hardware for comparable
+figures. The synthetic dataset hits simdjson's escaped-string path more than
+`twitter.json`, which explains the smaller relative gap there.
+
 ## Versions
 
 - `SimdJson.version()` - upstream simdjson version (`SIMDJSON_VERSION`, 5.4.1)
@@ -140,6 +193,8 @@ native library and runs the tests. The build fails fast if `vendor/simdjson`'s
 - `vendor/simdjson/` - pinned upstream checkout (fetched on demand, not committed)
 - `src/main/java/org/simdjson/ffm/` - public Java API (Gson-style + On-Demand)
 - `src/main/kotlin/org/simdjson/ffm/internal/` - FFM downcalls
-- `src/test/java/` - JUnit 5 tests against the public Java API
-- `src/bench/java/` - throughput baseline
+- `src/test/java/` - JUnit 5 tests against the public Java API and
+  `org.simdjson.ffm.Benchmark` (comparison against Gson/fastjson2/Jackson,
+  dependencies scoped as `testImplementation`)
 - `scripts/update-native.sh` - upstream update script
+- `scripts/generate_dataset.py` - deterministic synthetic benchmark dataset generator

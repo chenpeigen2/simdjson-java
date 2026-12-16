@@ -36,6 +36,10 @@ kotlin {
 dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Used by the comparison benchmark (Benchmark.java in src/test); not shipped in the main jar.
+    testImplementation("com.google.code.gson:gson:2.13.2")
+    testImplementation("com.alibaba.fastjson2:fastjson2:2.0.66")
+    testImplementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
 }
 
 // ---------------------------------------------------------------------------
@@ -115,23 +119,41 @@ tasks.test {
 }
 
 // ---------------------------------------------------------------------------
-// Throughput baseline: ./gradlew bench [-Pfile=...] [-Pn=2000]
+// Dataset + throughput comparison: ./gradlew bench [-Pfile=...] [-Pn=100] [-Precords=10000]
 // ---------------------------------------------------------------------------
 
-val bench by sourceSets.creating {
-    compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get()
-    runtimeClasspath += output + compileClasspath
+val datasetFile = layout.buildDirectory.file("dataset/bench.json")
+
+val generateDataset by tasks.registering {
+    group = "verification"
+    description = "Generate the deterministic synthetic benchmark dataset"
+    val records = providers.gradleProperty("records").orElse("10000")
+    inputs.file(layout.projectDirectory.file("scripts/generate_dataset.py"))
+    inputs.property("records", records)
+    outputs.file(datasetFile)
+    doLast {
+        val output = datasetFile.get().asFile
+        output.parentFile.mkdirs()
+        runCommand(listOf(
+            "python3",
+            layout.projectDirectory.file("scripts/generate_dataset.py").asFile.absolutePath,
+            output.absolutePath,
+            records.get(),
+            "42",
+        ))
+    }
 }
 
 tasks.register<JavaExec>("bench") {
     group = "verification"
-    description = "Parse a JSON file repeatedly with the native simdjson host"
-    dependsOn(buildNative, bench.classesTaskName)
-    classpath = bench.runtimeClasspath
+    description = "Compare parse throughput: simdjson-ffm vs Gson, fastjson2 and Jackson"
+    dependsOn(buildNative, generateDataset, tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("org.simdjson.ffm.Benchmark")
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    systemProperty("simdjson.ffm.library", nativeLib.get().asFile.absolutePath)
     args(
-        providers.gradleProperty("file").orElse("vendor/simdjson/jsonexamples/twitter.json").get(),
-        providers.gradleProperty("n").orElse("2000").get(),
+        providers.gradleProperty("file").orElse(datasetFile.get().asFile.absolutePath).get(),
+        providers.gradleProperty("n").orElse("100").get(),
     )
 }
