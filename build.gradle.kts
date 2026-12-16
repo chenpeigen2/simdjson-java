@@ -21,6 +21,8 @@ tasks.javadoc {
     classpath = sourceSets.main.get().compileClasspath + sourceSets.main.get().output
     (options as StandardJavadocDocletOptions).apply {
         encoding = "UTF-8"
+        locale = "en_US"
+        jFlags("-Duser.language=en", "-Duser.country=US")
         addBooleanOption("Xdoclint:none", true)
     }
 }

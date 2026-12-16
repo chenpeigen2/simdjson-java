@@ -1,1 +1,1 @@
-packageSearchIndex = [{"l":"org.simdjson.ffm"},{"l":"所有程序包","u":"allpackages-index.html","k":"18"}];updateSearchResults();
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html","k":"18"},{"l":"org.simdjson.ffm"}];updateSearchResults();

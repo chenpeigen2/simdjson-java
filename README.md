@@ -34,7 +34,7 @@ String pretty = root.toPrettyString(2);    // pretty JSON
 ```
 
 - All entry points are **static**:
-  - `SimdJson`: dual-mode facade — DOM (`parseString`, `parseStringStrictNumbers`,
+  - `SimdJson`: dual-mode facade - DOM (`parseString`, `parseStringStrictNumbers`,
     `parseReader`, `parse(byte[])`, `parse(byte[], offset, length)`,
     `parseFile`, `parseMany(...)`) and On-Demand (`parseOnDemand(String)`,
     `parseOnDemand(byte[])`, `parseOnDemand(byte[], offset, length)`,
@@ -129,17 +129,17 @@ native library and runs the tests. The build fails fast if `vendor/simdjson`'s
 
 ## Versions
 
-- `SimdJson.version()` — upstream simdjson version (`SIMDJSON_VERSION`, 5.4.1)
-- `SimdJson.ffiVersion()` — binding version (`SJ_FFI_VERSION`, 0.1.0)
+- `SimdJson.version()` - upstream simdjson version (`SIMDJSON_VERSION`, 5.4.1)
+- `SimdJson.ffiVersion()` - binding version (`SJ_FFI_VERSION`, 0.1.0)
 - `build.gradle.kts` pins `simdjsonRev` and `simdjsonVersion`
 
 ## Layout
 
-- `native/simdjson_ffi.h` — C ABI (types, full error table, functions)
-- `native/simdjson_ffi.cpp` — wrapper over simdjson DOM/On-Demand/utilities
-- `vendor/simdjson/` — pinned upstream checkout (fetched on demand, not committed)
-- `src/main/java/org/simdjson/ffm/` — public Java API (Gson-style + On-Demand)
-- `src/main/kotlin/org/simdjson/ffm/internal/` — FFM downcalls
-- `src/test/java/` — JUnit 5 tests against the public Java API
-- `src/bench/java/` — throughput baseline
-- `scripts/update-native.sh` — upstream update script
+- `native/simdjson_ffi.h` - C ABI (types, full error table, functions)
+- `native/simdjson_ffi.cpp` - wrapper over simdjson DOM/On-Demand/utilities
+- `vendor/simdjson/` - pinned upstream checkout (fetched on demand, not committed)
+- `src/main/java/org/simdjson/ffm/` - public Java API (Gson-style + On-Demand)
+- `src/main/kotlin/org/simdjson/ffm/internal/` - FFM downcalls
+- `src/test/java/` - JUnit 5 tests against the public Java API
+- `src/bench/java/` - throughput baseline
+- `scripts/update-native.sh` - upstream update script
