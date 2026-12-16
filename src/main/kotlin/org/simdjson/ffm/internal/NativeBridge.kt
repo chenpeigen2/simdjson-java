@@ -22,15 +22,32 @@ import org.simdjson.ffm.JsonSyntaxException
 /**
  * Thin FFM layer over the C API in `native/simdjson_ffi.h`.
  *
- * All functions are static for direct Java access. Error codes are checked
- * centrally and surface as [JsonSyntaxException].
+ * Out-pointers and key bytes are carved from a per-thread scratch arena so
+ * hot-path calls (field lookup, scalar access) allocate no native memory.
+ * Errors are checked centrally and surface as [JsonSyntaxException].
  */
 internal object NativeBridge {
 
     class OIterEntry(@JvmField val key: String?, @JvmField val value: MemorySegment?)
 
+    private class Scratch {
+        val arena: Arena = Arena.ofConfined()
+        val base: MemorySegment = arena.allocate(SIZE)
+        val ptr0: MemorySegment = base.asSlice(PTR0, ADDRESS.byteSize())
+        val ptr1: MemorySegment = base.asSlice(PTR1, ADDRESS.byteSize())
+        val ptr2: MemorySegment = base.asSlice(PTR2, ADDRESS.byteSize())
+        val long0: MemorySegment = base.asSlice(LONG0, JAVA_LONG.byteSize())
+        val long1: MemorySegment = base.asSlice(LONG1, JAVA_LONG.byteSize())
+        val int0: MemorySegment = base.asSlice(INT0, JAVA_INT.byteSize())
+        val byte0: MemorySegment = base.asSlice(BYTE0, JAVA_BYTE.byteSize())
+        val double0: MemorySegment = base.asSlice(DOUBLE0, JAVA_DOUBLE.byteSize())
+    }
+
+    private class KeyRef(val segment: MemorySegment, val length: Long)
+
     private val LINKER: Linker = Linker.nativeLinker()
     private val LOOKUP: SymbolLookup = loadLookup()
+    private val SCRATCH: ThreadLocal<Scratch> = ThreadLocal.withInitial { Scratch() }
 
     private val SJ_FFI_VERSION = link("sj_ffi_version", ADDRESS)
     private val SJ_VERSION = link("sj_version", ADDRESS)
@@ -104,6 +121,17 @@ internal object NativeBridge {
     private val SJ_OARR_BEGIN = link("sj_oarr_begin", JAVA_INT, ADDRESS, ADDRESS)
     private val SJ_OITER_NEXT = link("sj_oiter_next", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)
 
+    private const val KEY_CAPACITY = 2048L
+    private const val PTR0 = 2048L
+    private const val PTR1 = 2056L
+    private const val PTR2 = 2064L
+    private const val LONG0 = 2072L
+    private const val LONG1 = 2080L
+    private const val INT0 = 2088L
+    private const val BYTE0 = 2092L
+    private const val DOUBLE0 = 2096L
+    private const val SIZE = 4096L
+
     private fun loadLookup(): SymbolLookup {
         val library = findLibrary()
         return SymbolLookup.libraryLookup(library, Arena.ofAuto())
@@ -150,7 +178,7 @@ internal object NativeBridge {
     private fun cString(segment: MemorySegment): String =
         segment.reinterpret(Long.MAX_VALUE).getString(0)
 
-    private fun viewString(arena: Arena, pointer: MemorySegment, length: Long): String {
+    private fun viewString(pointer: MemorySegment, length: Long): String {
         if (length == 0L) return ""
         val data = pointer.reinterpret(length)
         return String(data.toArray(JAVA_BYTE), UTF_8)
@@ -160,6 +188,30 @@ internal object NativeBridge {
         if (code != 0) {
             throw JsonSyntaxException(code)
         }
+    }
+
+    /** Encodes a key into the scratch buffer (ASCII fast path) or falls back to the doc arena. */
+    private fun keyRef(arena: Arena, key: String, scratch: Scratch): KeyRef {
+        val length = key.length
+        if (length.toLong() * 3L > KEY_CAPACITY) {
+            val seg = arena.allocateFrom(key)
+            return KeyRef(seg, seg.byteSize() - 1)
+        }
+        var offset = 0L
+        for (i in 0 until length) {
+            val c = key[i]
+            if (c.code >= 0x80) {
+                val bytes = key.toByteArray(UTF_8)
+                if (bytes.size > KEY_CAPACITY) {
+                    val seg = arena.allocateFrom(key)
+                    return KeyRef(seg, seg.byteSize() - 1)
+                }
+                MemorySegment.copy(bytes, 0, scratch.base, JAVA_BYTE, 0, bytes.size)
+                return KeyRef(scratch.base, bytes.size.toLong())
+            }
+            scratch.base.set(JAVA_BYTE, offset++, c.code.toByte())
+        }
+        return KeyRef(scratch.base, offset)
     }
 
     private fun allocBuffer(arena: Arena, json: ByteArray, offset: Int, length: Int): Pair<MemorySegment, Long> {
@@ -218,10 +270,11 @@ internal object NativeBridge {
 
     @JvmStatic
     fun setImplementation(name: String) {
+        val scratch = SCRATCH.get()
         val arena = Arena.ofConfined()
         try {
-            val seg = arena.allocateFrom(name)
-            val code = SJ_SET_IMPLEMENTATION.invokeExact(seg, seg.byteSize() - 1) as Int
+            val key = keyRef(arena, name, scratch)
+            val code = SJ_SET_IMPLEMENTATION.invokeExact(key.segment, key.length) as Int
             check(code)
         } finally {
             arena.close()
@@ -255,10 +308,10 @@ internal object NativeBridge {
                 MemorySegment.copy(json, offset, src, JAVA_BYTE, 0, length)
             }
             val dst = arena.allocate(length.toLong().coerceAtLeast(0) + padding())
-            val outLen = arena.allocate(JAVA_LONG)
-            val code = SJ_MINIFY.invokeExact(src, length.toLong(), dst, dst.byteSize(), outLen) as Int
+            val scratch = SCRATCH.get()
+            val code = SJ_MINIFY.invokeExact(src, length.toLong(), dst, dst.byteSize(), scratch.long0) as Int
             check(code)
-            val len = outLen.get(JAVA_LONG, 0)
+            val len = scratch.long0.get(JAVA_LONG, 0)
             if (len == 0L) return ByteArray(0)
             return dst.reinterpret(len).toArray(JAVA_BYTE)
         } finally {
@@ -271,10 +324,10 @@ internal object NativeBridge {
     @JvmStatic
     fun parse(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
         val (buffer, len) = allocBuffer(arena, json, offset, length)
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, out) as Int
+        val scratch = SCRATCH.get()
+        val code = SJ_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, scratch.ptr0) as Int
         check(code)
-        return out.get(ADDRESS, 0)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
@@ -282,28 +335,28 @@ internal object NativeBridge {
         Objects.checkFromIndexSize(offset, length, json.size)
         // Transient native buffer, freed immediately after the copy; keeps the
         // caller's long-lived arena small (no GC-heap churn for large inputs).
-        val scratch = Arena.ofConfined()
+        val scratchArena = Arena.ofConfined()
         try {
-            val temp = scratch.allocate(length.toLong().coerceAtLeast(0))
+            val temp = scratchArena.allocate(length.toLong().coerceAtLeast(0))
             if (length > 0) {
                 MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
             }
-            val out = arena.allocate(ADDRESS)
-            val code = SJ_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+            val scratch = SCRATCH.get()
+            val code = SJ_PARSE_COPY.invokeExact(temp, length.toLong(), flags, scratch.ptr0) as Int
             check(code)
-            return out.get(ADDRESS, 0)
+            return scratch.ptr0.get(ADDRESS, 0)
         } finally {
-            scratch.close()
+            scratchArena.close()
         }
     }
 
     @JvmStatic
     fun load(arena: Arena, path: String, flags: Int): MemorySegment {
-        val pathSeg = arena.allocateFrom(path)
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_LOAD.invokeExact(pathSeg, pathSeg.byteSize() - 1, flags, out) as Int
+        val scratch = SCRATCH.get()
+        val key = keyRef(arena, path, scratch)
+        val code = SJ_LOAD.invokeExact(key.segment, key.length, flags, scratch.ptr0) as Int
         check(code)
-        return out.get(ADDRESS, 0)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
@@ -313,41 +366,40 @@ internal object NativeBridge {
 
     @JvmStatic
     fun root(arena: Arena, doc: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_DOC_ROOT.invokeExact(doc, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_DOC_ROOT.invokeExact(doc, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun docCapacity(arena: Arena, doc: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_DOC_CAPACITY.invokeExact(doc, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_DOC_CAPACITY.invokeExact(doc, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun docMaxDepth(arena: Arena, doc: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_DOC_MAX_DEPTH.invokeExact(doc, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_DOC_MAX_DEPTH.invokeExact(doc, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun parseMany(arena: Arena, json: ByteArray, offset: Int, length: Int, batchSize: Long): MemorySegment {
         val (buffer, len) = allocBuffer(arena, json, offset, length)
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_PARSE_MANY.invokeExact(buffer, len, buffer.byteSize(), batchSize, out) as Int
+        val scratch = SCRATCH.get()
+        val code = SJ_PARSE_MANY.invokeExact(buffer, len, buffer.byteSize(), batchSize, scratch.ptr0) as Int
         check(code)
-        return out.get(ADDRESS, 0)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun streamNext(arena: Arena, stream: MemorySegment): MemorySegment? {
-        val out = arena.allocate(ADDRESS)
-        val done = arena.allocate(JAVA_BYTE)
-        check(SJ_STREAM_NEXT.invokeExact(stream, out, done) as Int)
-        if (done.get(JAVA_BYTE, 0).toInt() != 0) return null
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_STREAM_NEXT.invokeExact(stream, scratch.ptr0, scratch.byte0) as Int)
+        if (scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0) return null
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
@@ -361,138 +413,130 @@ internal object NativeBridge {
 
     @JvmStatic
     fun valType(arena: Arena, value: MemorySegment): Int {
-        val out = arena.allocate(JAVA_INT)
-        check(SJ_VAL_TYPE.invokeExact(value, out) as Int)
-        return out.get(JAVA_INT, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_TYPE.invokeExact(value, scratch.int0) as Int)
+        return scratch.int0.get(JAVA_INT, 0)
     }
 
     @JvmStatic
     fun valIsNumber(arena: Arena, value: MemorySegment): Boolean {
-        val out = arena.allocate(JAVA_BYTE)
-        check(SJ_VAL_IS_NUMBER.invokeExact(value, out) as Int)
-        return out.get(JAVA_BYTE, 0).toInt() != 0
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_IS_NUMBER.invokeExact(value, scratch.byte0) as Int)
+        return scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0
     }
 
     @JvmStatic
     fun valGet(arena: Arena, value: MemorySegment, key: String): MemorySegment {
-        val keySeg = arena.allocateFrom(key)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_GET.invokeExact(value, keySeg, keySeg.byteSize() - 1, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        val keyRef = keyRef(arena, key, scratch)
+        check(SJ_VAL_GET.invokeExact(value, keyRef.segment, keyRef.length, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun valAt(arena: Arena, value: MemorySegment, index: Long): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_AT.invokeExact(value, index, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_AT.invokeExact(value, index, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun valSize(arena: Arena, value: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_SIZE.invokeExact(value, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_SIZE.invokeExact(value, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun valFieldKey(arena: Arena, value: MemorySegment, index: Long): String {
-        val keyPtr = arena.allocate(ADDRESS)
-        val keyLen = arena.allocate(JAVA_LONG)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_FIELD_AT.invokeExact(value, index, keyPtr, keyLen, out) as Int)
-        return viewString(arena, keyPtr.get(ADDRESS, 0), keyLen.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_FIELD_AT.invokeExact(value, index, scratch.ptr0, scratch.long0, scratch.ptr1) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun valFieldAt(arena: Arena, value: MemorySegment, index: Long): MemorySegment {
-        val keyPtr = arena.allocate(ADDRESS)
-        val keyLen = arena.allocate(JAVA_LONG)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_FIELD_AT.invokeExact(value, index, keyPtr, keyLen, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_FIELD_AT.invokeExact(value, index, scratch.ptr0, scratch.long0, scratch.ptr1) as Int)
+        return scratch.ptr1.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun valString(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_STRING.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_STRING.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun valInt64(arena: Arena, value: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_INT64.invokeExact(value, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_INT64.invokeExact(value, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun valUint64(arena: Arena, value: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_UINT64.invokeExact(value, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_UINT64.invokeExact(value, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun valDouble(arena: Arena, value: MemorySegment): Double {
-        val out = arena.allocate(JAVA_DOUBLE)
-        check(SJ_VAL_DOUBLE.invokeExact(value, out) as Int)
-        return out.get(JAVA_DOUBLE, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_DOUBLE.invokeExact(value, scratch.double0) as Int)
+        return scratch.double0.get(JAVA_DOUBLE, 0)
     }
 
     @JvmStatic
     fun valBool(arena: Arena, value: MemorySegment): Boolean {
-        val out = arena.allocate(JAVA_BYTE)
-        check(SJ_VAL_BOOL.invokeExact(value, out) as Int)
-        return out.get(JAVA_BYTE, 0).toInt() != 0
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_BOOL.invokeExact(value, scratch.byte0) as Int)
+        return scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0
     }
 
     @JvmStatic
     fun valBigint(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_BIGINT.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_VAL_BIGINT.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun valAtPointer(arena: Arena, value: MemorySegment, pointer: String): MemorySegment {
-        val pointerSeg = arena.allocateFrom(pointer)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_AT_POINTER.invokeExact(value, pointerSeg, pointerSeg.byteSize() - 1, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        val key = keyRef(arena, pointer, scratch)
+        check(SJ_VAL_AT_POINTER.invokeExact(value, key.segment, key.length, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun valAtPath(arena: Arena, value: MemorySegment, path: String): MemorySegment {
-        val pathSeg = arena.allocateFrom(path)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_VAL_AT_PATH.invokeExact(value, pathSeg, pathSeg.byteSize() - 1, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        val key = keyRef(arena, path, scratch)
+        check(SJ_VAL_AT_PATH.invokeExact(value, key.segment, key.length, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun valAtPathWildcard(arena: Arena, value: MemorySegment, path: String): Array<MemorySegment> {
-        val pathSeg = arena.allocateFrom(path)
-        val out = arena.allocate(ADDRESS)
-        val count = arena.allocate(JAVA_LONG)
-        check(SJ_VAL_AT_PATH_WILDCARD.invokeExact(value, pathSeg, pathSeg.byteSize() - 1, out, count) as Int)
-        val total = count.get(JAVA_LONG, 0).toInt()
-        val base = out.get(ADDRESS, 0).reinterpret(total.toLong() * ADDRESS.byteSize())
+        val scratch = SCRATCH.get()
+        val key = keyRef(arena, path, scratch)
+        check(SJ_VAL_AT_PATH_WILDCARD.invokeExact(value, key.segment, key.length, scratch.ptr0, scratch.long0) as Int)
+        val total = scratch.long0.get(JAVA_LONG, 0).toInt()
+        val base = scratch.ptr0.get(ADDRESS, 0).reinterpret(total.toLong() * ADDRESS.byteSize())
         return Array(total) { index -> base.get(ADDRESS, index.toLong() * ADDRESS.byteSize()) }
     }
 
     @JvmStatic
     fun valToJson(arena: Arena, value: MemorySegment, pretty: Boolean, indentStep: Int): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
+        val scratch = SCRATCH.get()
         val code = SJ_VAL_TO_JSON.invokeExact(
-            value, if (pretty) 1.toByte() else 0.toByte(), indentStep, ptr, len
+            value, if (pretty) 1.toByte() else 0.toByte(), indentStep, scratch.ptr0, scratch.long0
         ) as Int
         check(code)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     /* ---------------------------------------------------- On-Demand API --- */
@@ -500,27 +544,27 @@ internal object NativeBridge {
     @JvmStatic
     fun ondemandParse(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
         val (buffer, len) = allocBuffer(arena, json, offset, length)
-        val out = arena.allocate(ADDRESS)
-        val code = SJ_ONDEMAND_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, out) as Int
+        val scratch = SCRATCH.get()
+        val code = SJ_ONDEMAND_PARSE.invokeExact(buffer, len, buffer.byteSize(), flags, scratch.ptr0) as Int
         check(code)
-        return out.get(ADDRESS, 0)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun ondemandParseCopy(arena: Arena, json: ByteArray, offset: Int, length: Int, flags: Int): MemorySegment {
         Objects.checkFromIndexSize(offset, length, json.size)
-        val scratch = Arena.ofConfined()
+        val scratchArena = Arena.ofConfined()
         try {
-            val temp = scratch.allocate(length.toLong().coerceAtLeast(0))
+            val temp = scratchArena.allocate(length.toLong().coerceAtLeast(0))
             if (length > 0) {
                 MemorySegment.copy(json, offset, temp, JAVA_BYTE, 0, length)
             }
-            val out = arena.allocate(ADDRESS)
-            val code = SJ_ONDEMAND_PARSE_COPY.invokeExact(temp, length.toLong(), flags, out) as Int
+            val scratch = SCRATCH.get()
+            val code = SJ_ONDEMAND_PARSE_COPY.invokeExact(temp, length.toLong(), flags, scratch.ptr0) as Int
             check(code)
-            return out.get(ADDRESS, 0)
+            return scratch.ptr0.get(ADDRESS, 0)
         } finally {
-            scratch.close()
+            scratchArena.close()
         }
     }
 
@@ -531,170 +575,163 @@ internal object NativeBridge {
 
     @JvmStatic
     fun ondemandRoot(arena: Arena, doc: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_ONDEMAND_ROOT.invokeExact(doc, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_ONDEMAND_ROOT.invokeExact(doc, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun ondemandDocValue(arena: Arena, doc: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_ONDEMAND_DOC_VALUE.invokeExact(doc, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_ONDEMAND_DOC_VALUE.invokeExact(doc, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun ovalType(arena: Arena, value: MemorySegment): Int {
-        val out = arena.allocate(JAVA_INT)
-        check(SJ_OVAL_TYPE.invokeExact(value, out) as Int)
-        return out.get(JAVA_INT, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_TYPE.invokeExact(value, scratch.int0) as Int)
+        return scratch.int0.get(JAVA_INT, 0)
     }
 
     @JvmStatic
     fun ovalIsNull(arena: Arena, value: MemorySegment): Boolean {
-        val out = arena.allocate(JAVA_BYTE)
-        check(SJ_OVAL_IS_NULL.invokeExact(value, out) as Int)
-        return out.get(JAVA_BYTE, 0).toInt() != 0
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_IS_NULL.invokeExact(value, scratch.byte0) as Int)
+        return scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0
     }
 
     @JvmStatic
     fun ovalString(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_STRING.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_STRING.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun ovalInt64(arena: Arena, value: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_INT64.invokeExact(value, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_INT64.invokeExact(value, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun ovalUint64(arena: Arena, value: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_UINT64.invokeExact(value, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_UINT64.invokeExact(value, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun ovalDouble(arena: Arena, value: MemorySegment): Double {
-        val out = arena.allocate(JAVA_DOUBLE)
-        check(SJ_OVAL_DOUBLE.invokeExact(value, out) as Int)
-        return out.get(JAVA_DOUBLE, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_DOUBLE.invokeExact(value, scratch.double0) as Int)
+        return scratch.double0.get(JAVA_DOUBLE, 0)
     }
 
     @JvmStatic
     fun ovalBool(arena: Arena, value: MemorySegment): Boolean {
-        val out = arena.allocate(JAVA_BYTE)
-        check(SJ_OVAL_BOOL.invokeExact(value, out) as Int)
-        return out.get(JAVA_BYTE, 0).toInt() != 0
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_BOOL.invokeExact(value, scratch.byte0) as Int)
+        return scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0
     }
 
     @JvmStatic
     fun ovalBigint(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_BIGINT.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_BIGINT.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun ovalRawJson(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_RAW_JSON.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_RAW_JSON.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun ovalRawJsonToken(arena: Arena, value: MemorySegment): String {
-        val ptr = arena.allocate(ADDRESS)
-        val len = arena.allocate(JAVA_LONG)
-        check(SJ_OVAL_RAW_JSON_TOKEN.invokeExact(value, ptr, len) as Int)
-        return viewString(arena, ptr.get(ADDRESS, 0), len.get(JAVA_LONG, 0))
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_RAW_JSON_TOKEN.invokeExact(value, scratch.ptr0, scratch.long0) as Int)
+        return viewString(scratch.ptr0.get(ADDRESS, 0), scratch.long0.get(JAVA_LONG, 0))
     }
 
     @JvmStatic
     fun ovalObject(arena: Arena, value: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OVAL_OBJECT.invokeExact(value, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_OBJECT.invokeExact(value, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun ovalArray(arena: Arena, value: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OVAL_ARRAY.invokeExact(value, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OVAL_ARRAY.invokeExact(value, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun ovalAtPointer(arena: Arena, value: MemorySegment, pointer: String): MemorySegment {
-        val pointerSeg = arena.allocateFrom(pointer)
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OVAL_AT_POINTER.invokeExact(value, pointerSeg, pointerSeg.byteSize() - 1, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        val key = keyRef(arena, pointer, scratch)
+        check(SJ_OVAL_AT_POINTER.invokeExact(value, key.segment, key.length, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun oobjFindField(arena: Arena, obj: MemorySegment, key: String, unordered: Boolean): MemorySegment {
-        val keySeg = arena.allocateFrom(key)
-        val out = arena.allocate(ADDRESS)
+        val scratch = SCRATCH.get()
+        val keyRef = keyRef(arena, key, scratch)
         val handle = if (unordered) SJ_OOBJ_FIND_FIELD_UNORDERED else SJ_OOBJ_FIND_FIELD
-        check(handle.invokeExact(obj, keySeg, keySeg.byteSize() - 1, out) as Int)
-        return out.get(ADDRESS, 0)
+        check(handle.invokeExact(obj, keyRef.segment, keyRef.length, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun oobjSize(arena: Arena, obj: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_OOBJ_SIZE.invokeExact(obj, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OOBJ_SIZE.invokeExact(obj, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun oobjBegin(arena: Arena, obj: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OOBJ_BEGIN.invokeExact(obj, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OOBJ_BEGIN.invokeExact(obj, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun oarrSize(arena: Arena, arr: MemorySegment): Long {
-        val out = arena.allocate(JAVA_LONG)
-        check(SJ_OARR_SIZE.invokeExact(arr, out) as Int)
-        return out.get(JAVA_LONG, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OARR_SIZE.invokeExact(arr, scratch.long0) as Int)
+        return scratch.long0.get(JAVA_LONG, 0)
     }
 
     @JvmStatic
     fun oarrAt(arena: Arena, arr: MemorySegment, index: Long): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OARR_AT.invokeExact(arr, index, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OARR_AT.invokeExact(arr, index, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun oarrBegin(arena: Arena, arr: MemorySegment): MemorySegment {
-        val out = arena.allocate(ADDRESS)
-        check(SJ_OARR_BEGIN.invokeExact(arr, out) as Int)
-        return out.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OARR_BEGIN.invokeExact(arr, scratch.ptr0) as Int)
+        return scratch.ptr0.get(ADDRESS, 0)
     }
 
     @JvmStatic
     fun oiterNext(arena: Arena, iter: MemorySegment): OIterEntry? {
-        val keyPtr = arena.allocate(ADDRESS)
-        val keyLen = arena.allocate(JAVA_LONG)
-        val out = arena.allocate(ADDRESS)
-        val done = arena.allocate(JAVA_BYTE)
-        check(SJ_OITER_NEXT.invokeExact(iter, keyPtr, keyLen, out, done) as Int)
-        if (done.get(JAVA_BYTE, 0).toInt() != 0) return null
-        val keyAddress = keyPtr.get(ADDRESS, 0)
+        val scratch = SCRATCH.get()
+        check(SJ_OITER_NEXT.invokeExact(iter, scratch.ptr0, scratch.long0, scratch.ptr1, scratch.byte0) as Int)
+        if (scratch.byte0.get(JAVA_BYTE, 0).toInt() != 0) return null
+        val keyAddress = scratch.ptr0.get(ADDRESS, 0)
         val key = if (keyAddress.address() == 0L) null else {
-            viewString(arena, keyAddress, keyLen.get(JAVA_LONG, 0))
+            viewString(keyAddress, scratch.long0.get(JAVA_LONG, 0))
         }
-        return OIterEntry(key, out.get(ADDRESS, 0))
+        return OIterEntry(key, scratch.ptr1.get(ADDRESS, 0))
     }
 }

@@ -25,6 +25,16 @@ struct sj_owner {
 struct sj_val {
     simdjson::dom::element element;
     sj_owner* owner;
+    // Lazily populated element cache for DOM arrays: simdjson's
+    // dom::array::at(index) is O(index), which makes indexed iteration O(n^2).
+    std::vector<simdjson::dom::element>* array_cache;
+
+    sj_val(simdjson::dom::element element, sj_owner* owner)
+        : element(element), owner(owner), array_cache(nullptr) {}
+    ~sj_val() { delete array_cache; }
+
+    sj_val(const sj_val&) = delete;
+    sj_val& operator=(const sj_val&) = delete;
 };
 
 sj_owner::~sj_owner() {
@@ -34,7 +44,7 @@ sj_owner::~sj_owner() {
 }
 
 sj_val* sj_owner::own(simdjson::dom::element element) {
-    auto* val = new (std::nothrow) sj_val{element, this};
+    auto* val = new (std::nothrow) sj_val(element, this);
     if (!val) {
         return nullptr;
     }
@@ -622,15 +632,35 @@ int sj_val_at(const sj_val* val, size_t index, sj_val** out) {
     if (!val || !out) {
         return SJ_ERR_UNKNOWN;
     }
-    auto array_result = val->element.get_array();
-    if (array_result.error()) {
-        return map_error(array_result.error());
+    sj_val* mutable_val = const_cast<sj_val*>(val);
+    if (mutable_val->element.type() != simdjson::dom::element_type::ARRAY) {
+        return SJ_ERR_INCORRECT_TYPE;
     }
-    auto element_result = array_result.value_unsafe().at(index);
-    if (element_result.error()) {
-        return map_error(element_result.error());
+    if (!mutable_val->array_cache) {
+        auto array_result = mutable_val->element.get_array();
+        if (array_result.error()) {
+            return map_error(array_result.error());
+        }
+        auto* cache = new (std::nothrow) std::vector<simdjson::dom::element>();
+        if (!cache) {
+            return SJ_ERR_MEMALLOC;
+        }
+        try {
+            simdjson::dom::array array = array_result.value_unsafe();
+            cache->reserve(array.size());
+            for (auto element : array) {
+                cache->push_back(element);
+            }
+        } catch (...) {
+            delete cache;
+            return SJ_ERR_MEMALLOC;
+        }
+        mutable_val->array_cache = cache;
     }
-    sj_val* child = val->owner->own(element_result.value_unsafe());
+    if (index >= mutable_val->array_cache->size()) {
+        return SJ_ERR_INDEX_OUT_OF_BOUNDS;
+    }
+    sj_val* child = val->owner->own((*mutable_val->array_cache)[index]);
     if (!child) {
         return SJ_ERR_MEMALLOC;
     }
